@@ -18,6 +18,7 @@ import { buyerAuthService } from "@/src/services/buyer/buyerAuthService";
 import { useBuyerLoginModal } from "@/src/app/buyer_e8d45a1b/context/BuyerLoginModalContext";
 import ProductCard, { ProductCardSkeleton } from "@/src/app/components/landingPage/ProductCard";
 import ProductInfoTabs from "./ProductInfoTabs";
+import BlurredSellerName from "@/src/app/commonComponents/BlurredSellerName";
 
 const PLACEHOLDER_IMAGE = "/icons/Tumbnail.svg";
 const ZOOM_FACTOR = 2.5;
@@ -349,8 +350,14 @@ export default function ProductDetail({ productId }: ProductDetailProps) {
           <h1 className="mt-1 text-xl font-semibold leading-tight text-gray-900">{product.productName}</h1>
           {(product.sellerName || product.sellerEmail) && (
             <p className="mt-1.5 text-xs text-gray-500">
-              Sold by <span className="font-medium text-gray-700">{product.sellerName ?? "Unknown seller"}</span>
-              {product.sellerEmail && (
+              Sold by{" "}
+              <BlurredSellerName
+                name={product.sellerName ?? "Unknown seller"}
+                visible={isBuyerLoggedIn}
+                className="font-medium text-gray-700"
+              />
+              {/* The seller's email is contact info: hidden entirely until the buyer logs in. */}
+              {isBuyerLoggedIn && product.sellerEmail && (
                 <>
                   {" · "}
                   <a href={`mailto:${product.sellerEmail}`} className="text-primary-700 hover:underline">
@@ -554,7 +561,10 @@ export default function ProductDetail({ productId }: ProductDetailProps) {
         manufacturerName={product.manufacturerName}
         blocks={blocks}
         facts={[
-          { label: "Sold by", value: product.sellerName },
+          {
+            label: "Sold by",
+            value: product.sellerName ? <BlurredSellerName name={product.sellerName} visible={isBuyerLoggedIn} /> : undefined,
+          },
           { label: "GST", value: product.gstPercentage != null ? `${product.gstPercentage}%` : undefined },
           { label: "HSN code", value: product.hsnCode },
           { label: "Min. order", value: minQuantity },

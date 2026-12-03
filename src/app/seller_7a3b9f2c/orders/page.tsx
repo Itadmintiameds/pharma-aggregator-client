@@ -17,6 +17,7 @@ import {
 } from "@/src/services/seller/sellerOrderService";
 import { SellerOrder } from "@/src/types/buyer/order";
 import { returnPolicyLabel } from "@/src/utils/returnPolicy";
+import ProductPreviewModal, { type PreviewRow } from "@/src/app/commonComponents/ProductPreviewModal";
 import { StatusBadge, ProductThumb, prettyStatus, useProductSummaries, type ProductSummary } from "../components/sellerCardUi";
 
 const STATUS_FILTERS = [
@@ -156,6 +157,8 @@ function OrderCard({
   const [error, setError] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
   const [resendMessage, setResendMessage] = useState<string | null>(null);
+  // The product whose details popup is open (clicking a product row).
+  const [preview, setPreview] = useState<{ productId?: string; productName?: string; rows: PreviewRow[] } | null>(null);
   const { promptReason, modal: reasonModal } = useReasonPrompt();
 
   const runWithReason = async (
@@ -234,7 +237,29 @@ function OrderCard({
               ? Math.round(((item.unitPriceSnapshot - listed) / listed) * 100)
               : null;
           return (
-          <li key={item.orderItemId} className="flex items-center gap-3 py-2.5">
+          <li key={item.orderItemId} className="relative -mx-4 flex items-center gap-3 px-4 py-2.5 hover:bg-neutral-50">
+            {/* Covers the whole row, so a click anywhere on the product opens its details popup. */}
+            <button
+              type="button"
+              aria-label={`View details of ${item.productNameSnapshot ?? "this product"}`}
+              onClick={() =>
+                setPreview({
+                  productId: item.productId,
+                  productName: item.productNameSnapshot,
+                  rows: ([
+                    { label: "Quantity", value: item.quantity },
+                    item.unitPriceSnapshot != null
+                      ? { label: isQuote ? "Quotation price" : "Unit price", value: `₹${item.unitPriceSnapshot.toFixed(2)} / unit` }
+                      : null,
+                    item.lineTotal != null ? { label: "Line total", value: `₹${item.lineTotal.toFixed(2)}` } : null,
+                    item.batchLotNumberSnapshot ? { label: "Batch", value: item.batchLotNumberSnapshot } : null,
+                    { label: "Order", value: order.sellerOrderId },
+                    { label: "Returns", value: returnPolicyLabel(item.returnable, item.returnPeriodDays) },
+                  ] as (PreviewRow | null)[]).filter((row): row is PreviewRow => row !== null),
+                })
+              }
+              className="absolute inset-0 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-800"
+            />
             <ProductThumb
               size="sm"
               src={item.productId ? products[item.productId]?.image : undefined}
@@ -418,6 +443,18 @@ function OrderCard({
       </div>
 
       {reasonModal}
+
+      {preview && (
+        <ProductPreviewModal
+          productId={preview.productId}
+          productName={preview.productName}
+          lineTitle="In this order"
+          lineRows={preview.rows}
+          hideSeller
+          fullPageHref={preview.productId ? `/seller_7a3b9f2c/products/view/${encodeURIComponent(preview.productId)}` : undefined}
+          onClose={() => setPreview(null)}
+        />
+      )}
     </div>
   );
 }

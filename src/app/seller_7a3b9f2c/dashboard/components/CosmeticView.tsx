@@ -440,7 +440,7 @@ const CosmeticPersonalCareView = ({
   cosAttr,
   storageConditionName,
   brochureUrl,
-  placeholderImage = "/assets/images/SellerMed.jpg",
+  placeholderImage = "/icons/Tumbnail.svg",
   promotionalSchemes = [],
   packagingDetails,
   pricingDetails,

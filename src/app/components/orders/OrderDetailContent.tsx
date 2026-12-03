@@ -99,7 +99,9 @@ function SellerOrderCard({
   // What each item was bought at, so returned products show the price they were bought at too.
   const orderItems: Record<number, OrderItemInfo> = {};
   sellerOrder.items.forEach((item) => {
-    if (item.orderItemId != null) orderItems[item.orderItemId] = { unitPrice: item.unitPriceSnapshot, isQuote };
+    if (item.orderItemId != null) {
+      orderItems[item.orderItemId] = { unitPrice: item.unitPriceSnapshot, isQuote, productId: item.productId };
+    }
   });
   const currentStepIndex = POST_DELIVERY_STATUSES.has(sellerOrder.status)
     ? FULFILLMENT_STEPS.indexOf("DELIVERED")

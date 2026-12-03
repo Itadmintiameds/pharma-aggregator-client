@@ -9,6 +9,7 @@ import { buyerAuthService } from "@/src/services/buyer/buyerAuthService";
 import { useBuyerCartDrawer } from "@/src/app/buyer_e8d45a1b/context/BuyerCartDrawerContext";
 import { useBuyerLoginModal } from "@/src/app/buyer_e8d45a1b/context/BuyerLoginModalContext";
 import { BuyerProduct } from "@/src/types/buyer/product";
+import BlurredSellerName from "@/src/app/commonComponents/BlurredSellerName";
 import { rememberSearchContext, SearchContext, trackSearchEvent } from "@/src/services/buyer/searchEvents";
 
 /** At or below this many units an in-stock product is flagged as running low. */
@@ -167,7 +168,11 @@ export default function ProductCard({ product, searchContext, compact = false }:
           <p className="line-clamp-2 text-sm text-gray-500">{product.productDescription}</p>
         )}
         <p className={`mt-0.5 flex items-center gap-x-1.5 truncate text-gray-500 ${compact ? "text-[10px]" : "text-[11px]"}`}>
-          {product.sellerName && <span className="truncate">By {product.sellerName}</span>}
+          {product.sellerName && (
+            <span className="truncate">
+              By <BlurredSellerName name={product.sellerName} visible={isBuyerLoggedIn} />
+            </span>
+          )}
           {minQuantity > 1 && <span className="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-600">Min {minQuantity}</span>}
         </p>
 

@@ -113,7 +113,7 @@ const FoodInfantView = ({
   foodAttr,
   brochureUrl,
   manufacturerName,
-  placeholderImage = "/assets/images/SellerMed.jpg",
+  placeholderImage = "/icons/Tumbnail.svg",
   additionalDiscounts = [],
   specialSchemes = [],
 }: FoodInfantViewProps) => {
