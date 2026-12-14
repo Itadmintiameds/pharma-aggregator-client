@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { X } from "lucide-react";
+import SelectDropdown from "../components/SelectDropdown";
 import { getProductList } from "@/src/services/product/ProductService";
 import {
   AdCampaign,
@@ -40,6 +41,8 @@ const STATUS_STYLE: Record<CampaignStatus, string> = {
   REJECTED: "bg-red-100 text-red-700",
   CANCELLED: "bg-red-50 text-red-600",
 };
+
+const prettyStatus = (st: string) => st.charAt(0) + st.slice(1).toLowerCase().replace("_", " ");
 
 /** What the seller should understand about each state, and what to do next. */
 const STATUS_HELP: Record<CampaignStatus, string> = {
@@ -270,24 +273,17 @@ export default function SellerAdsPage() {
       )}
 
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-neutral-200 bg-white p-3">
-        <label className="text-xs font-semibold text-neutral-700" htmlFor="ads-status">
-          Status
-        </label>
-        <select
-          id="ads-status"
+        <span className="text-xs font-semibold text-neutral-700">Status</span>
+        <SelectDropdown
+          label="Filter by status"
+          widthClass="w-56"
           value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
+          options={STATUS_FILTERS.map((st) => ({ value: st, label: st === "ALL" ? "All statuses" : prettyStatus(st) }))}
+          onChange={(v) => {
+            setStatus(v);
             setPage(0);
           }}
-          className="h-9 rounded-lg border border-neutral-300 px-2 text-sm"
-        >
-          {STATUS_FILTERS.map((s) => (
-            <option key={s} value={s}>
-              {s === "ALL" ? "All" : s.replace("_", " ")}
-            </option>
-          ))}
-        </select>
+        />
       </div>
 
       {loadError && (
@@ -854,14 +850,14 @@ function RequestForm({
           </label>
         </div>
         {f.target === "product" ? (
-          <select className={input} value={f.productId} onChange={(e) => set("productId", e.target.value)} aria-label="Product">
-            <option value="">Select a published product</option>
-            {products.map((p) => (
-              <option key={p.productId} value={p.productId}>
-                {p.productName}
-              </option>
-            ))}
-          </select>
+          <SelectDropdown
+            fullWidth
+            label="Product"
+            placeholder="Select a published product"
+            value={f.productId}
+            options={products.map((p) => ({ value: p.productId, label: p.productName }))}
+            onChange={(v) => set("productId", v)}
+          />
         ) : (
           <input className={input} placeholder="https://… or /search?q=…" maxLength={1000} value={f.linkUrl} onChange={(e) => set("linkUrl", e.target.value)} aria-label="Link" />
         )}
