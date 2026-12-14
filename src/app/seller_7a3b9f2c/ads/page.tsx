@@ -90,11 +90,11 @@ function StatusBadge({ status }: { status: CampaignStatus }) {
   );
 }
 
-const sectionTitle = "mb-2 text-xs font-bold uppercase tracking-wide text-neutral-500";
-const rowsBox = "divide-y divide-neutral-100 rounded-lg border border-neutral-100 text-sm";
+const sectionTitle = "mb-1 text-[10px] font-bold uppercase tracking-wide text-neutral-500";
+const rowsBox = "divide-y divide-neutral-100 rounded-lg border border-neutral-100 text-xs";
 function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4 px-3 py-2">
+    <div className="flex items-start justify-between gap-4 px-3 py-1.5">
       <dt className="shrink-0 text-neutral-500">{label}</dt>
       <dd className="break-words text-right font-medium text-neutral-900">{value}</dd>
     </div>
@@ -116,7 +116,7 @@ function CloseButton({ onClick }: { onClick: () => void }) {
 }
 
 /** Centered popup over a dimmed page; the page behind does not scroll. Escape closes it when onClose is given; clicking outside does not. */
-function Modal({ title, onClose, children }: { title: string; onClose?: () => void; children: React.ReactNode }) {
+function Modal({ title, onClose, children, size = "max-w-3xl" }: { title: string; onClose?: () => void; children: React.ReactNode; size?: string }) {
   useEffect(() => {
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -131,8 +131,8 @@ function Modal({ title, onClose, children }: { title: string; onClose?: () => vo
   }, [onClose]);
   // Rendered into <body> so the dimmed backdrop always covers the whole screen, edge to edge.
   return createPortal(
-    <div className="fixed left-0 top-0 z-50 flex h-[100dvh] w-screen items-start justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-sm sm:items-center">
-      <div role="dialog" aria-modal="true" aria-label={title} className="relative my-4 w-full max-w-3xl rounded-2xl bg-white shadow-2xl">
+    <div className="fixed left-0 top-0 z-50 flex h-[100dvh] w-screen items-start justify-center overflow-y-auto bg-black/40 p-4 sm:items-center">
+      <div role="dialog" aria-modal="true" aria-label={title} className={`relative my-4 w-full ${size} rounded-xl bg-white shadow-2xl`}>
         {children}
       </div>
     </div>,
@@ -268,7 +268,7 @@ export default function SellerAdsPage() {
       )}
 
       {open && !form && (
-        <Modal title="Ad request details" onClose={() => setOpen(null)}>
+        <Modal title="Ad request details" onClose={() => setOpen(null)} size="max-w-xl">
         <CampaignDetail
           campaign={open}
           onClose={() => setOpen(null)}
@@ -434,46 +434,46 @@ function CampaignDetail({
   }, [stats]);
 
   return (
-    <div className="space-y-5 p-6">
-      <div className="flex items-start justify-between gap-3 border-b border-neutral-100 pb-4">
+    <div className="space-y-3 p-4 text-[13px]">
+      <div className="flex items-start justify-between gap-3 border-b border-neutral-100 pb-3">
         <div>
-          <h2 className="text-lg font-bold text-neutral-900">
+          <h2 className="text-base font-bold text-neutral-900">
             {campaign.title} <StatusBadge status={campaign.status} />
           </h2>
-          <p className="text-sm text-neutral-600">{STATUS_HELP[campaign.status]}</p>
+          <p className="text-xs text-neutral-600">{STATUS_HELP[campaign.status]}</p>
         </div>
         <CloseButton onClick={onClose} />
       </div>
 
       {campaign.adminNote && (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Message from our team: {campaign.adminNote}</p>
+        <p className="rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-800">Message from our team: {campaign.adminNote}</p>
       )}
       {campaign.rejectionReason && (
-        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">Reason: {campaign.rejectionReason}</p>
+        <p className="rounded-lg bg-red-50 px-3 py-1.5 text-xs text-red-700">Reason: {campaign.rejectionReason}</p>
       )}
       {campaign.status === "APPROVED" && campaign.holdExpiresAt && (
-        <p className="rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-800">
+        <p className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs text-blue-800">
           Pay {money(campaign.totalAmount)} before <b>{fmtWhen(campaign.holdExpiresAt)}</b>. After that the slot is released to
           others.
         </p>
       )}
       {campaign.refundAmount != null && campaign.refundAmount > 0 && (
-        <p className="rounded-lg bg-neutral-50 px-3 py-2 text-sm text-neutral-700">
+        <p className="rounded-lg bg-neutral-50 px-3 py-1.5 text-xs text-neutral-700">
           Refund of {money(campaign.refundAmount)}: {campaign.refundSettledAt ? `paid on ${fmtWhen(campaign.refundSettledAt)}` : "being processed"}.
         </p>
       )}
 
-      <div className="grid items-start gap-5 md:grid-cols-5">
+      <div className="grid items-start gap-4 md:grid-cols-5">
         <section className="md:col-span-2">
           <h3 className={sectionTitle}>Your ad</h3>
-          <div className="flex h-44 items-center justify-center overflow-hidden rounded-xl border border-neutral-200 bg-neutral-50">
+          <div className="flex h-28 items-center justify-center overflow-hidden rounded-xl border border-neutral-200 bg-neutral-50">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={campaign.imageUrl} alt={campaign.altText ?? ""} className="max-h-full max-w-full object-contain" />
           </div>
-          {campaign.subtitle && <p className="mt-2 text-sm text-neutral-700">{campaign.subtitle}</p>}
+          {campaign.subtitle && <p className="mt-2 text-xs text-neutral-700">{campaign.subtitle}</p>}
         </section>
 
-        <div className="space-y-4 md:col-span-3">
+        <div className="space-y-3 md:col-span-3">
           <section>
             <h3 className={sectionTitle}>Booking</h3>
             <dl className={rowsBox}>
@@ -488,9 +488,9 @@ function CampaignDetail({
               <DetailRow label={`Amount (${campaign.days} days)`} value={money(campaign.amount)} />
               <DetailRow label={`GST ${campaign.gstPercent}%`} value={money(campaign.gstAmount)} />
             </dl>
-            <div className="mt-2 flex items-center justify-between rounded-lg bg-primary-50 px-3 py-2">
-              <span className="text-sm font-semibold text-primary-900">Total</span>
-              <span className="text-base font-bold text-primary-900">{money(campaign.totalAmount)}</span>
+            <div className="mt-2 flex items-center justify-between rounded-lg bg-primary-50 px-3 py-1.5">
+              <span className="text-[13px] font-semibold text-primary-900">Total</span>
+              <span className="text-sm font-bold text-primary-900">{money(campaign.totalAmount)}</span>
             </div>
           </section>
           <section>
@@ -504,10 +504,10 @@ function CampaignDetail({
       </div>
 
       {(editable || cancellable) && (
-        <div className="border-t border-neutral-100 pt-4">
+        <div className="border-t border-neutral-100 pt-3">
           {confirmCancel ? (
             <div className="rounded-lg border border-red-200 bg-red-50 p-3">
-              <p className="text-sm text-red-800">
+              <p className="text-xs text-red-800">
                 {campaign.paymentStatus === "PAID"
                   ? "Cancel this paid ad? Days that have not run yet will be refunded. This cannot be undone."
                   : "Cancel this ad request? This cannot be undone."}
@@ -555,15 +555,15 @@ function CampaignDetail({
         <div>
           <h3 className={sectionTitle}>Performance</h3>
           {stats === null ? (
-            <p className="text-sm text-neutral-500">Loading...</p>
+            <p className="text-xs text-neutral-500">Loading...</p>
           ) : stats.length === 0 ? (
-            <p className="text-sm text-neutral-500">No views yet. Numbers appear once your ad starts running.</p>
+            <p className="text-xs text-neutral-500">No views yet. Numbers appear once your ad starts running.</p>
           ) : (
             <>
-              <p className="mt-1 text-sm text-neutral-700">
+              <p className="mt-1 text-xs text-neutral-700">
                 {totals.impressions} views · {totals.clicks} clicks · {totals.ctr}% click-through
               </p>
-              <div className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-neutral-200">
+              <div className="mt-2 max-h-32 overflow-y-auto rounded-lg border border-neutral-200">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-neutral-50 text-neutral-500">
                     <tr>
@@ -591,7 +591,7 @@ function CampaignDetail({
       {campaign.events && campaign.events.length > 0 && (
         <div>
           <h3 className={sectionTitle}>History</h3>
-          <ol className="space-y-2 border-l-2 border-primary-100 pl-4">
+          <ol className="space-y-1.5 border-l-2 border-primary-100 pl-3">
             {campaign.events.map((e, i) => (
               <li key={i} className="text-xs text-neutral-600">
                 <span className="font-semibold text-neutral-800">{e.toStatus?.replace("_", " ") ?? "Updated"}</span>
