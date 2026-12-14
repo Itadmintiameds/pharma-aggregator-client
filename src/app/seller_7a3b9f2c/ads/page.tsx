@@ -266,7 +266,7 @@ export default function SellerAdsPage() {
       )}
 
       {open && !form && (
-        <Modal title="Ad request details" onClose={() => setOpen(null)} size="max-w-lg">
+        <Modal title="Ad request details" onClose={() => setOpen(null)} size="max-w-[34rem]">
         <CampaignDetail
           campaign={open}
           onClose={() => setOpen(null)}
