@@ -90,8 +90,6 @@ function StatusBadge({ status }: { status: CampaignStatus }) {
   );
 }
 
-const sectionTitle = "mb-1 text-[10px] font-bold uppercase tracking-wide text-neutral-500";
-const rowsBox = "divide-y divide-neutral-100 rounded-lg border border-neutral-100 text-xs";
 function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-4 px-3 py-1.5">
@@ -268,7 +266,7 @@ export default function SellerAdsPage() {
       )}
 
       {open && !form && (
-        <Modal title="Ad request details" onClose={() => setOpen(null)} size="max-w-xl">
+        <Modal title="Ad request details" onClose={() => setOpen(null)} size="max-w-lg">
         <CampaignDetail
           campaign={open}
           onClose={() => setOpen(null)}
@@ -395,6 +393,7 @@ function CampaignDetail({
   const [busy, setBusy] = useState(false);
   const [stats, setStats] = useState<DailyStat[] | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [tab, setTab] = useState<"details" | "performance" | "history">("details");
   const editable = campaign.status === "DRAFT" || campaign.status === "CHANGES_REQUESTED";
   const cancellable = !["EXPIRED", "REJECTED", "CANCELLED"].includes(campaign.status);
   const showStats = ["LIVE", "PAUSED", "EXPIRED", "SCHEDULED"].includes(campaign.status);
@@ -433,86 +432,159 @@ function CampaignDetail({
     return { impressions, clicks, ctr: impressions ? ((clicks / impressions) * 100).toFixed(2) : "-" };
   }, [stats]);
 
+  const tabs: { key: "details" | "performance" | "history"; label: string }[] = [
+    { key: "details", label: "Details" },
+    ...(showStats ? [{ key: "performance" as const, label: "Performance" }] : []),
+    ...(campaign.events && campaign.events.length > 0 ? [{ key: "history" as const, label: "History" }] : []),
+  ];
+
   return (
-    <div className="space-y-3 p-4 text-[13px]">
-      <div className="flex items-start justify-between gap-3 border-b border-neutral-100 pb-3">
-        <div>
-          <h2 className="text-base font-bold text-neutral-900">
+    <div className="text-[13px]">
+      {/* Header: thumbnail, title, status, one-line summary */}
+      <div className="flex items-start gap-3 p-4 pb-3">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={campaign.imageUrl} alt={campaign.altText ?? ""} className="h-14 w-14 shrink-0 rounded-lg border border-neutral-200 bg-neutral-50 object-cover" />
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-base font-bold text-neutral-900">
             {campaign.title} <StatusBadge status={campaign.status} />
           </h2>
-          <p className="text-xs text-neutral-600">{STATUS_HELP[campaign.status]}</p>
+          <p className="mt-0.5 text-xs text-neutral-500">
+            {campaign.slotName} · {campaign.startDate} → {campaign.endDate} ({campaign.days} days)
+          </p>
         </div>
         <CloseButton onClick={onClose} />
       </div>
 
-      {campaign.adminNote && (
-        <p className="rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-800">Message from our team: {campaign.adminNote}</p>
-      )}
-      {campaign.rejectionReason && (
-        <p className="rounded-lg bg-red-50 px-3 py-1.5 text-xs text-red-700">Reason: {campaign.rejectionReason}</p>
-      )}
-      {campaign.status === "APPROVED" && campaign.holdExpiresAt && (
-        <p className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs text-blue-800">
-          Pay {money(campaign.totalAmount)} before <b>{fmtWhen(campaign.holdExpiresAt)}</b>. After that the slot is released to
-          others.
-        </p>
-      )}
-      {campaign.refundAmount != null && campaign.refundAmount > 0 && (
-        <p className="rounded-lg bg-neutral-50 px-3 py-1.5 text-xs text-neutral-700">
-          Refund of {money(campaign.refundAmount)}: {campaign.refundSettledAt ? `paid on ${fmtWhen(campaign.refundSettledAt)}` : "being processed"}.
-        </p>
-      )}
-
-      <div className="grid items-start gap-4 md:grid-cols-5">
-        <section className="md:col-span-2">
-          <h3 className={sectionTitle}>Your ad</h3>
-          <div className="flex h-28 items-center justify-center overflow-hidden rounded-xl border border-neutral-200 bg-neutral-50">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={campaign.imageUrl} alt={campaign.altText ?? ""} className="max-h-full max-w-full object-contain" />
-          </div>
-          {campaign.subtitle && <p className="mt-2 text-xs text-neutral-700">{campaign.subtitle}</p>}
-        </section>
-
-        <div className="space-y-3 md:col-span-3">
-          <section>
-            <h3 className={sectionTitle}>Booking</h3>
-            <dl className={rowsBox}>
-              <DetailRow label="Slot" value={campaign.slotName} />
-              <DetailRow label="Dates" value={`${campaign.startDate} → ${campaign.endDate} (${campaign.days} days)`} />
-            </dl>
-          </section>
-          <section>
-            <h3 className={sectionTitle}>Price</h3>
-            <dl className={rowsBox}>
-              <DetailRow label="Price per day" value={money(campaign.pricePerDay)} />
-              <DetailRow label={`Amount (${campaign.days} days)`} value={money(campaign.amount)} />
-              <DetailRow label={`GST ${campaign.gstPercent}%`} value={money(campaign.gstAmount)} />
-            </dl>
-            <div className="mt-2 flex items-center justify-between rounded-lg bg-primary-50 px-3 py-1.5">
-              <span className="text-[13px] font-semibold text-primary-900">Total</span>
-              <span className="text-sm font-bold text-primary-900">{money(campaign.totalAmount)}</span>
-            </div>
-          </section>
-          <section>
-            <h3 className={sectionTitle}>Payment</h3>
-            <dl className={rowsBox}>
-              <DetailRow label="Status" value={campaign.paymentStatus.replace("_", " ")} />
-              {campaign.paymentReference && <DetailRow label="Reference" value={campaign.paymentReference} />}
-            </dl>
-          </section>
-        </div>
+      {/* What it means + anything the seller must act on */}
+      <div className="space-y-2 px-4">
+        <p className="rounded-lg bg-primary-50 px-3 py-2 text-xs text-primary-900">{STATUS_HELP[campaign.status]}</p>
+        {campaign.adminNote && (
+          <p className="rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-800">Message from our team: {campaign.adminNote}</p>
+        )}
+        {campaign.rejectionReason && (
+          <p className="rounded-lg bg-red-50 px-3 py-1.5 text-xs text-red-700">Reason: {campaign.rejectionReason}</p>
+        )}
+        {campaign.status === "APPROVED" && campaign.holdExpiresAt && (
+          <p className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs text-blue-800">
+            Pay {money(campaign.totalAmount)} before <b>{fmtWhen(campaign.holdExpiresAt)}</b>. After that the slot is released to others.
+          </p>
+        )}
+        {campaign.refundAmount != null && campaign.refundAmount > 0 && (
+          <p className="rounded-lg bg-neutral-50 px-3 py-1.5 text-xs text-neutral-700">
+            Refund of {money(campaign.refundAmount)}: {campaign.refundSettledAt ? `paid on ${fmtWhen(campaign.refundSettledAt)}` : "being processed"}.
+          </p>
+        )}
       </div>
 
+      {/* Key numbers at a glance */}
+      <div className="mx-4 mt-3 grid grid-cols-3 divide-x divide-neutral-100 rounded-lg border border-neutral-200">
+        {[
+          { k: "Total", v: money(campaign.totalAmount), strong: true },
+          { k: "Payment", v: campaign.paymentStatus.replace("_", " ") },
+          { k: "Duration", v: `${campaign.days} days` },
+        ].map((x) => (
+          <div key={x.k} className="px-3 py-2">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500">{x.k}</p>
+            <p className={`mt-0.5 ${x.strong ? "text-sm font-bold text-primary-900" : "text-[13px] font-semibold text-neutral-900"}`}>{x.v}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Tabs */}
+      <div className="mt-3 flex gap-4 border-b border-neutral-200 px-4" role="tablist">
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            role="tab"
+            aria-selected={tab === t.key}
+            onClick={() => setTab(t.key)}
+            className={`-mb-px border-b-2 pb-2 text-xs font-semibold ${tab === t.key ? "border-primary-800 text-primary-900" : "border-transparent text-neutral-500 hover:text-neutral-800"}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="min-h-[9rem] px-4 py-3">
+        {tab === "details" && (
+          <dl className="divide-y divide-neutral-100 rounded-lg border border-neutral-100 text-xs">
+            <DetailRow label="Price per day" value={money(campaign.pricePerDay)} />
+            <DetailRow label={`Amount (${campaign.days} days)`} value={money(campaign.amount)} />
+            <DetailRow label={`GST ${campaign.gstPercent}%`} value={money(campaign.gstAmount)} />
+            <DetailRow label="Total" value={<b>{money(campaign.totalAmount)}</b>} />
+            {campaign.paymentReference && <DetailRow label="Payment reference" value={campaign.paymentReference} />}
+            {campaign.subtitle && <DetailRow label="Subtitle" value={campaign.subtitle} />}
+            {campaign.badgeText && <DetailRow label="Badge" value={campaign.badgeText} />}
+            <DetailRow label="Button" value={campaign.buttonText || "-"} />
+          </dl>
+        )}
+
+        {tab === "performance" &&
+          (stats === null ? (
+            <p className="text-xs text-neutral-500">Loading...</p>
+          ) : stats.length === 0 ? (
+            <p className="text-xs text-neutral-500">No views yet. Numbers appear once your ad starts running.</p>
+          ) : (
+            <>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { k: "Views", v: totals.impressions },
+                  { k: "Clicks", v: totals.clicks },
+                  { k: "Click-through", v: `${totals.ctr}%` },
+                ].map((x) => (
+                  <div key={x.k} className="rounded-lg bg-neutral-50 px-3 py-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500">{x.k}</p>
+                    <p className="text-sm font-bold text-neutral-900">{x.v}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-2 max-h-36 overflow-y-auto rounded-lg border border-neutral-200">
+                <table className="w-full text-left text-xs">
+                  <thead className="sticky top-0 bg-neutral-50 text-neutral-500">
+                    <tr>
+                      <th className="px-3 py-1.5">Day</th>
+                      <th className="px-3 py-1.5 text-right">Views</th>
+                      <th className="px-3 py-1.5 text-right">Clicks</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-100">
+                    {stats.map((d) => (
+                      <tr key={d.date}>
+                        <td className="px-3 py-1">{d.date}</td>
+                        <td className="px-3 py-1 text-right">{d.impressions}</td>
+                        <td className="px-3 py-1 text-right">{d.clicks}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ))}
+
+        {tab === "history" && (
+          <ol className="max-h-56 space-y-2 overflow-y-auto border-l-2 border-primary-100 pl-3">
+            {campaign.events?.map((e, i) => (
+              <li key={i} className="text-xs text-neutral-600">
+                <span className="font-semibold text-neutral-800">{e.toStatus?.replace("_", " ") ?? "Updated"}</span>
+                {e.note ? ` · ${e.note}` : ""}
+                <div className="text-neutral-400">{fmtWhen(e.at)}</div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+
+      {/* Actions */}
       {(editable || cancellable) && (
-        <div className="border-t border-neutral-100 pt-3">
+        <div className="rounded-b-xl border-t border-neutral-200 bg-neutral-50 px-4 py-3">
           {confirmCancel ? (
-            <div className="rounded-lg border border-red-200 bg-red-50 p-3">
+            <div>
               <p className="text-xs text-red-800">
                 {campaign.paymentStatus === "PAID"
                   ? "Cancel this paid ad? Days that have not run yet will be refunded. This cannot be undone."
                   : "Cancel this ad request? This cannot be undone."}
               </p>
-              <div className="mt-3 flex gap-2">
+              <div className="mt-2 flex gap-2">
                 <button
                   className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
                   disabled={busy}
@@ -526,20 +598,22 @@ function CampaignDetail({
               </div>
             </div>
           ) : (
-            <div className="flex flex-wrap gap-2">
-              {editable && (
-                <>
-                  <button className={btn} disabled={busy} onClick={onEdit}>
-                    Edit
-                  </button>
-                  <button className={btnPrimary} disabled={busy} onClick={() => void run(() => submitCampaign(campaign.id), "Sent for review")}>
-                    Send for review
-                  </button>
-                </>
-              )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex gap-2">
+                {editable && (
+                  <>
+                    <button className={btn} disabled={busy} onClick={onEdit}>
+                      Edit
+                    </button>
+                    <button className={btnPrimary} disabled={busy} onClick={() => void run(() => submitCampaign(campaign.id), "Sent for review")}>
+                      Send for review
+                    </button>
+                  </>
+                )}
+              </div>
               {cancellable && (
                 <button
-                  className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                  className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
                   disabled={busy}
                   onClick={() => setConfirmCancel(true)}
                 >
@@ -548,58 +622,6 @@ function CampaignDetail({
               )}
             </div>
           )}
-        </div>
-      )}
-
-      {showStats && (
-        <div>
-          <h3 className={sectionTitle}>Performance</h3>
-          {stats === null ? (
-            <p className="text-xs text-neutral-500">Loading...</p>
-          ) : stats.length === 0 ? (
-            <p className="text-xs text-neutral-500">No views yet. Numbers appear once your ad starts running.</p>
-          ) : (
-            <>
-              <p className="mt-1 text-xs text-neutral-700">
-                {totals.impressions} views · {totals.clicks} clicks · {totals.ctr}% click-through
-              </p>
-              <div className="mt-2 max-h-32 overflow-y-auto rounded-lg border border-neutral-200">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-neutral-50 text-neutral-500">
-                    <tr>
-                      <th className="px-3 py-2">Day</th>
-                      <th className="px-3 py-2 text-right">Views</th>
-                      <th className="px-3 py-2 text-right">Clicks</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-neutral-100">
-                    {stats.map((d) => (
-                      <tr key={d.date}>
-                        <td className="px-3 py-1.5">{d.date}</td>
-                        <td className="px-3 py-1.5 text-right">{d.impressions}</td>
-                        <td className="px-3 py-1.5 text-right">{d.clicks}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
-        </div>
-      )}
-
-      {campaign.events && campaign.events.length > 0 && (
-        <div>
-          <h3 className={sectionTitle}>History</h3>
-          <ol className="space-y-1.5 border-l-2 border-primary-100 pl-3">
-            {campaign.events.map((e, i) => (
-              <li key={i} className="text-xs text-neutral-600">
-                <span className="font-semibold text-neutral-800">{e.toStatus?.replace("_", " ") ?? "Updated"}</span>
-                {e.note ? ` · ${e.note}` : ""}
-                <div className="text-neutral-400">{fmtWhen(e.at)}</div>
-              </li>
-            ))}
-          </ol>
         </div>
       )}
     </div>
