@@ -85,6 +85,34 @@ function StatusBadge({ status }: { status: CampaignStatus }) {
   );
 }
 
+/** Centered popup over a dimmed page; the page behind does not scroll. Escape / backdrop close it when onClose is given. */
+function Modal({ title, onClose, children }: { title: string; onClose?: () => void; children: React.ReactNode }) {
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && onClose) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4 sm:items-center"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && onClose) onClose();
+      }}
+    >
+      <div role="dialog" aria-modal="true" aria-label={title} className="relative my-4 w-full max-w-3xl rounded-2xl bg-white shadow-2xl">
+        {children}
+      </div>
+    </div>
+  );
+}
+
 interface SellerProduct {
   productId: string;
   productName: string;
@@ -198,6 +226,7 @@ export default function SellerAdsPage() {
       </div>
 
       {form && (
+        <Modal title="Ad request">
         <RequestForm
           key={form.id ?? "new"}
           initial={form}
@@ -208,9 +237,11 @@ export default function SellerAdsPage() {
             await load();
           }}
         />
+        </Modal>
       )}
 
       {open && !form && (
+        <Modal title="Ad request details" onClose={() => setOpen(null)}>
         <CampaignDetail
           campaign={open}
           onClose={() => setOpen(null)}
@@ -220,6 +251,7 @@ export default function SellerAdsPage() {
             await load();
           }}
         />
+        </Modal>
       )}
 
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-neutral-200 bg-white p-3">
@@ -381,7 +413,7 @@ function CampaignDetail({
   }, [stats]);
 
   return (
-    <div className="space-y-4 rounded-xl border border-neutral-200 bg-white p-5">
+    <div className="space-y-4 p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-neutral-900">
@@ -544,6 +576,18 @@ function RequestForm({
   const fileRef = useRef<HTMLInputElement>(null);
 
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((s) => ({ ...s, [k]: v }));
+  const dirty = f.title !== initial.title || f.imageUrl !== initial.imageUrl || f.subtitle !== initial.subtitle;
+  const requestClose = useCallback(() => {
+    if (dirty && !window.confirm("Discard your changes?")) return;
+    onClose();
+  }, [dirty, onClose]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") requestClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [requestClose]);
   const rangeValid = Boolean(f.startDate && f.endDate && f.endDate >= f.startDate);
 
   // Slot availability for the chosen dates (re-checked whenever the dates change; stale answers are dropped).
@@ -665,10 +709,10 @@ function RequestForm({
   };
 
   return (
-    <div className="space-y-4 rounded-xl border border-neutral-200 bg-white p-5">
+    <div className="space-y-4 p-5">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-bold text-neutral-900">{f.id === null ? "New ad request" : "Edit ad request"}</h2>
-        <button className={btn} onClick={onClose}>
+        <button className={btn} onClick={requestClose}>
           Close
         </button>
       </div>
@@ -816,7 +860,7 @@ function RequestForm({
         Once your request is approved the ad can no longer be edited. To change it later, cancel it and create a new request.
       </p>
 
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="sticky bottom-0 -mx-5 -mb-5 flex flex-wrap justify-end gap-2 rounded-b-2xl border-t border-neutral-200 bg-white px-5 py-3">
         <button className={btn} disabled={saving} onClick={() => void save(false)}>
           Save as draft
         </button>
