@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import toast from "react-hot-toast";
+import { toast } from "react-toastify";
 import { X } from "lucide-react";
 import SelectDropdown from "../components/SelectDropdown";
 import { getProductList } from "@/src/services/product/ProductService";
@@ -582,9 +582,18 @@ function RequestForm({
   const [quoting, setQuoting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  // Shown inside the popup as well as a toast, so a problem is never missed.
+  const [error, setError] = useState<string | null>(null);
+  const notifyError = useCallback((message: string) => {
+    setError(message);
+    toast.error(message);
+  }, []);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((s) => ({ ...s, [k]: v }));
+  const set = <K extends keyof FormState>(k: K, v: FormState[K]) => {
+    setError(null);
+    setF((s) => ({ ...s, [k]: v }));
+  };
   const dirty = f.title !== initial.title || f.imageUrl !== initial.imageUrl || f.subtitle !== initial.subtitle;
   const requestClose = useCallback(() => {
     if (dirty && !window.confirm("Discard your changes?")) return;
@@ -632,7 +641,7 @@ function RequestForm({
       getQuote(f.slotId as number, f.startDate, f.endDate, ctl.signal)
         .then(setQuote)
         .catch((e) => {
-          if (!ctl.signal.aborted) toast.error(adsErrorMessage(e, "Could not get a price"));
+          if (!ctl.signal.aborted) notifyError(adsErrorMessage(e, "Could not get a price"));
         })
         .finally(() => !ctl.signal.aborted && setQuoting(false));
     }, 250);
@@ -641,7 +650,7 @@ function RequestForm({
       ctl.abort();
       setQuoting(false);
     };
-  }, [f.slotId, f.startDate, f.endDate, rangeValid]);
+  }, [f.slotId, f.startDate, f.endDate, rangeValid, notifyError]);
 
   // Only the seller's own live products can be promoted.
   useEffect(() => {
@@ -656,14 +665,14 @@ function RequestForm({
 
   const onFile = async (file?: File) => {
     if (!file) return;
-    if (!ACCEPTED.includes(file.type)) return toast.error("Use a JPG, PNG, WebP or GIF image");
-    if (file.size > MAX_IMAGE_BYTES) return toast.error("The image must be 5 MB or smaller");
+    if (!ACCEPTED.includes(file.type)) return notifyError("Use a JPG, PNG, WebP or GIF image");
+    if (file.size > MAX_IMAGE_BYTES) return notifyError("The image must be 5 MB or smaller");
     setUploading(true);
     try {
       set("imageUrl", await uploadAdImage(file));
       toast.success("Image uploaded");
     } catch (e) {
-      toast.error(adsErrorMessage(e, "Upload failed"));
+      notifyError(adsErrorMessage(e, "Upload failed"));
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -684,7 +693,7 @@ function RequestForm({
   const save = async (submit: boolean) => {
     if (saving) return;
     const issue = problem();
-    if (issue) return toast.error(issue);
+    if (issue) return notifyError(issue);
     const body: AdCampaignInput = {
       slotId: f.slotId as number,
       title: f.title.trim(),
@@ -707,7 +716,7 @@ function RequestForm({
       toast.success(submit ? "Sent for review" : "Draft saved");
       await onSaved(saved);
     } catch (e) {
-      toast.error(
+      notifyError(
         isConflict(e) && f.id !== null
           ? "This request was changed elsewhere. Close it, reopen it and try again."
           : adsErrorMessage(e, "Could not save")
@@ -866,6 +875,12 @@ function RequestForm({
       <p className="text-xs text-neutral-500">
         Once your request is approved the ad can no longer be edited. To change it later, cancel it and create a new request.
       </p>
+
+      {error && (
+        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          {error}
+        </p>
+      )}
 
       <div className="sticky bottom-0 -mx-5 -mb-5 flex flex-wrap justify-end gap-2 rounded-b-2xl border-t border-neutral-200 bg-white px-5 py-3">
         <button className={btn} disabled={saving} onClick={() => void save(false)}>
