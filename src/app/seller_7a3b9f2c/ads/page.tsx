@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
+import { X } from "lucide-react";
 import { getProductList } from "@/src/services/product/ProductService";
 import {
   AdCampaign,
@@ -82,6 +83,20 @@ function StatusBadge({ status }: { status: CampaignStatus }) {
     <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${STATUS_STYLE[status]}`}>
       {status.replace("_", " ")}
     </span>
+  );
+}
+
+function CloseButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="Close"
+      title="Close"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary-100"
+    >
+      <X size={18} />
+    </button>
   );
 }
 
@@ -421,9 +436,7 @@ function CampaignDetail({
           </h2>
           <p className="text-sm text-neutral-600">{STATUS_HELP[campaign.status]}</p>
         </div>
-        <button className={btn} onClick={onClose}>
-          Close
-        </button>
+        <CloseButton onClick={onClose} />
       </div>
 
       {campaign.adminNote && (
@@ -712,9 +725,7 @@ function RequestForm({
     <div className="space-y-4 p-5">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-bold text-neutral-900">{f.id === null ? "New ad request" : "Edit ad request"}</h2>
-        <button className={btn} onClick={requestClose}>
-          Close
-        </button>
+        <CloseButton onClick={requestClose} />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
