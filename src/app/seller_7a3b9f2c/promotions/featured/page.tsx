@@ -16,6 +16,7 @@ interface Plan {
 }
 
 interface Purchase {
+  paidAt: string | null;
   purchaseId: number;
   planName: string;
   feeAmount: number;
@@ -168,6 +169,7 @@ export default function SellerFeatured() {
               <ul key="ids" className="text-xs text-gray-600">{p.productIds.map((id) => <li key={id}>{nameOf(id)}</li>)}</ul>,
               <div key="s">
                 <Status value={p.status} />
+                {p.paidAt && <p className="mt-1"><Status value="PAID" /></p>}
                 {p.status === "AWAITING_PAYMENT" && <PaymentNote fee={p.feeAmount} dueAt={p.paymentDueAt} />}
               </div>,
               p.status === "AWAITING_PAYMENT" ? (

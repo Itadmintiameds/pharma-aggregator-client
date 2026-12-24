@@ -15,6 +15,7 @@ interface Config {
 }
 
 interface Deal {
+  paidAt: string | null;
   dealId: number;
   productName: string;
   dealDate: string;
@@ -257,6 +258,7 @@ export default function SellerDeals() {
               `${d.unitsSold} / ${d.quantityLimit ?? "no limit"}`,
               <div key="s">
                 <Status value={d.status} />
+                {d.paidAt && <p className="mt-1"><Status value="PAID" /></p>}
                 {d.status === "AWAITING_PAYMENT" && <PaymentNote fee={d.feeAmount} dueAt={d.paymentDueAt} />}
                 {d.rejectionReason && <p className="mt-1 text-xs text-gray-500">{d.rejectionReason}</p>}
                 {d.paymentDueAt && d.status === "PENDING_APPROVAL" && <p className="mt-1 text-xs text-gray-500">Decision by {when(d.paymentDueAt)}</p>}

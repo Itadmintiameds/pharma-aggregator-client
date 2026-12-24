@@ -7,6 +7,7 @@ import { isoDay, seller } from "@/src/services/seller/sellerPromotionService";
 import PaymentNote from "../PaymentNote";
 
 interface Booking {
+  paidAt: string | null;
   subscriptionId: number;
   brandName: string;
   tagline: string | null;
@@ -117,6 +118,7 @@ export default function SellerBrands() {
               money(b.feeAmount),
               <div key="s">
                 <Status value={b.status} />
+                {b.paidAt && <p className="mt-1"><Status value="PAID" /></p>}
                 {b.status === "PENDING_PAYMENT" && <PaymentNote fee={b.feeAmount} dueAt={b.paymentDueAt} />}
               </div>,
               <div key="a" className="flex justify-end gap-2 whitespace-nowrap">

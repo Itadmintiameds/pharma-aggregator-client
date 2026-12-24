@@ -24,6 +24,7 @@ import {
   isConflict,
   listCampaigns,
   submitCampaign,
+  testPayCampaign,
   updateCampaign,
   uploadAdImage,
 } from "@/src/services/seller/sellerAdsService";
@@ -64,6 +65,8 @@ const input =
 const label = "mb-1 block text-xs font-semibold text-neutral-700";
 const btn =
   "rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50";
+const btnPay =
+  "rounded-lg border border-primary-800 px-3 py-1.5 text-xs font-semibold text-primary-800 hover:bg-primary-50 disabled:opacity-50";
 const btnPrimary =
   "rounded-lg bg-primary-800 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-900 disabled:opacity-50";
 
@@ -98,6 +101,13 @@ function DetailRow({ label, value }: { label: string; value: React.ReactNode }) 
     </div>
   );
 }
+
+/** Marks a field the form will not save without. */
+function Required() {
+  return <span className="text-red-600" aria-hidden="true"> *</span>;
+}
+
+const isNotFound = (e: unknown) => (e as { response?: { status?: number } })?.response?.status === 404;
 
 function CloseButton({ onClick }: { onClick: () => void }) {
   return (
@@ -230,6 +240,22 @@ export default function SellerAdsPage() {
     }
   };
 
+  const [paying, setPaying] = useState<number | null>(null);
+  const payFromList = async (id: number) => {
+    setPaying(id);
+    try {
+      await testPayCampaign(id);
+      toast.success("Payment done");
+      await load();
+    } catch (e) {
+      // Switched off on this server: the popup explains how to pay.
+      if (isNotFound(e)) await openCampaign(id);
+      else toast.error(adsErrorMessage(e, "Payment failed"));
+    } finally {
+      setPaying(null);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -339,11 +365,23 @@ export default function SellerAdsPage() {
                 <td className="px-4 py-3 text-right">{money(c.totalAmount)}</td>
                 <td className="px-4 py-3">
                   <StatusBadge status={c.status} />
+                  {c.paymentStatus === "PAID" && (
+                    <p className="mt-1">
+                      <span className="whitespace-nowrap rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-bold uppercase text-green-700">Payment done</span>
+                    </p>
+                  )}
                 </td>
                 <td className="px-4 py-3 text-right">
-                  <button className={btn} onClick={() => void openCampaign(c.id)}>
-                    Open
-                  </button>
+                  <div className="flex justify-end gap-2">
+                    {c.status === "APPROVED" && (
+                      <button className={btnPay} disabled={paying !== null} onClick={() => void payFromList(c.id)}>
+                        Pay now
+                      </button>
+                    )}
+                    <button className={btn} onClick={() => void openCampaign(c.id)}>
+                      Open
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -393,6 +431,7 @@ function CampaignDetail({
   const [busy, setBusy] = useState(false);
   const [stats, setStats] = useState<DailyStat[] | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [showHowToPay, setShowHowToPay] = useState(false);
   const [tab, setTab] = useState<"details" | "performance" | "history">("details");
   const editable = campaign.status === "DRAFT" || campaign.status === "CHANGES_REQUESTED";
   const cancellable = !["EXPIRED", "REJECTED", "CANCELLED"].includes(campaign.status);
@@ -420,6 +459,21 @@ function CampaignDetail({
       await onChanged(c);
     } catch (e) {
       toast.error(adsErrorMessage(e, "That did not work"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const payNow = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const paid = await testPayCampaign(campaign.id);
+      toast.success("Payment done");
+      await onChanged(paid);
+    } catch (e) {
+      if (isNotFound(e)) setShowHowToPay(true);
+      else toast.error(adsErrorMessage(e, "Payment failed"));
     } finally {
       setBusy(false);
     }
@@ -464,10 +518,34 @@ function CampaignDetail({
         {campaign.rejectionReason && (
           <p className="rounded-lg bg-red-50 px-3 py-1.5 text-xs text-red-700">Reason: {campaign.rejectionReason}</p>
         )}
-        {campaign.status === "APPROVED" && campaign.holdExpiresAt && (
-          <p className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs text-blue-800">
-            Pay {money(campaign.totalAmount)} before <b>{fmtWhen(campaign.holdExpiresAt)}</b>. After that the slot is released to others.
-          </p>
+        {campaign.status === "APPROVED" && (
+          <div className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p>
+                Pay {money(campaign.totalAmount)}
+                {campaign.holdExpiresAt && (
+                  <>
+                    {" "}before <b>{fmtWhen(campaign.holdExpiresAt)}</b>. After that the slot is released to others
+                  </>
+                )}
+                .
+              </p>
+              <button type="button" className={btnPay} disabled={busy} onClick={() => void payNow()}>
+                Pay now
+              </button>
+            </div>
+            {/* ponytail: no online checkout yet - swap testPayCampaign for the gateway when there is one. */}
+            {showHowToPay &&
+              (campaign.totalAmount > 0 ? (
+                <ol className="mt-2 list-decimal space-y-1 pl-4">
+                  <li>Online payment is not available yet. Pay {money(campaign.totalAmount)} to TiaMeds by bank transfer or UPI.</li>
+                  <li>Send TiaMeds the payment reference (UTR) number.</li>
+                  <li>Once TiaMeds records it, this ad shows Payment done.</li>
+                </ol>
+              ) : (
+                <p className="mt-2">There is nothing to pay for this ad. TiaMeds still has to confirm it before it is scheduled.</p>
+              ))}
+          </div>
         )}
         {campaign.refundAmount != null && campaign.refundAmount > 0 && (
           <p className="rounded-lg bg-neutral-50 px-3 py-1.5 text-xs text-neutral-700">
@@ -480,12 +558,12 @@ function CampaignDetail({
       <div className="mx-4 mt-3 grid grid-cols-3 divide-x divide-neutral-100 rounded-lg border border-neutral-200">
         {[
           { k: "Total", v: money(campaign.totalAmount), strong: true },
-          { k: "Payment", v: campaign.paymentStatus.replace("_", " ") },
+          { k: "Payment", v: campaign.paymentStatus === "PAID" ? "Payment done" : campaign.paymentStatus.replace("_", " "), done: campaign.paymentStatus === "PAID" },
           { k: "Duration", v: `${campaign.days} days` },
         ].map((x) => (
           <div key={x.k} className="px-3 py-2">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500">{x.k}</p>
-            <p className={`mt-0.5 ${x.strong ? "text-sm font-bold text-primary-900" : "text-[13px] font-semibold text-neutral-900"}`}>{x.v}</p>
+            <p className={`mt-0.5 ${x.strong ? "text-sm font-bold text-primary-900" : `text-[13px] font-semibold ${x.done ? "text-green-700" : "text-neutral-900"}`}`}>{x.v}</p>
           </div>
         ))}
       </div>
@@ -797,25 +875,33 @@ function RequestForm({
         <h2 className="text-lg font-bold text-neutral-900">{f.id === null ? "New ad request" : "Edit ad request"}</h2>
         <CloseButton onClick={requestClose} />
       </div>
+      <p className="text-xs text-neutral-500">
+        Fields marked<Required /> are required.
+      </p>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className={label} htmlFor="ad-start">
             Start date
+            <Required />
           </label>
-          <input id="ad-start" type="date" min={addDays(0)} className={input} value={f.startDate} onChange={(e) => set("startDate", e.target.value)} />
+          <input id="ad-start" required type="date" min={addDays(0)} className={input} value={f.startDate} onChange={(e) => set("startDate", e.target.value)} />
         </div>
         <div>
           <label className={label} htmlFor="ad-end">
             End date (included)
+            <Required />
           </label>
-          <input id="ad-end" type="date" min={f.startDate || addDays(0)} className={input} value={f.endDate} onChange={(e) => set("endDate", e.target.value)} />
+          <input id="ad-end" required type="date" min={f.startDate || addDays(0)} className={input} value={f.endDate} onChange={(e) => set("endDate", e.target.value)} />
         </div>
       </div>
       {!rangeValid && <p className="text-xs text-red-600">The end date must be on or after the start date.</p>}
 
       <div>
-        <p className={label}>Choose a slot</p>
+        <p className={label}>
+          Choose a slot
+          <Required />
+        </p>
         {slotsError && <p className="text-xs text-red-600">{slotsError}</p>}
         {rangeValid && slots.length === 0 && !slotsError && <p className="text-xs text-neutral-500">No slots are open for booking right now.</p>}
         <div className="grid gap-3 sm:grid-cols-2">
@@ -869,8 +955,9 @@ function RequestForm({
         <div className="sm:col-span-2">
           <label className={label} htmlFor="ad-title">
             Title
+            <Required />
           </label>
-          <input id="ad-title" maxLength={120} className={input} value={f.title} onChange={(e) => set("title", e.target.value)} />
+          <input id="ad-title" required maxLength={120} className={input} value={f.title} onChange={(e) => set("title", e.target.value)} />
         </div>
         <div className="sm:col-span-2">
           <label className={label} htmlFor="ad-sub">
@@ -893,7 +980,10 @@ function RequestForm({
       </div>
 
       <div>
-        <p className={label}>Image</p>
+        <p className={label}>
+          Image
+          <Required />
+        </p>
         <div className="flex flex-wrap items-center gap-3">
           <input ref={fileRef} type="file" accept={ACCEPTED.join(",")} className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
           <button type="button" className={btn} disabled={uploading} onClick={() => fileRef.current?.click()}>
@@ -914,7 +1004,10 @@ function RequestForm({
       </div>
 
       <div>
-        <p className={label}>When someone clicks the ad</p>
+        <p className={label}>
+          When someone clicks the ad
+          <Required />
+        </p>
         <div className="mb-2 flex gap-4 text-sm">
           <label className="flex items-center gap-1.5">
             <input type="radio" checked={f.target === "product"} onChange={() => set("target", "product")} /> Open one of my products

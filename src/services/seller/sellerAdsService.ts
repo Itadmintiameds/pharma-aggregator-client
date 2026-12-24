@@ -170,6 +170,10 @@ export const updateCampaign = async (id: number, input: AdCampaignInput): Promis
 export const submitCampaign = async (id: number): Promise<AdCampaign> =>
   (await api.post(`/seller-ads/campaigns/${id}/submit`)).data?.data;
 
+/** Local/demo only: marks an approved ad paid without money. 404 when the server has it switched off. */
+export const testPayCampaign = async (id: number): Promise<AdCampaign> =>
+  (await api.post(`/seller-ads/campaigns/${id}/test-payment`)).data?.data;
+
 export const cancelCampaign = async (id: number, note?: string): Promise<AdCampaign> =>
   (await api.post(`/seller-ads/campaigns/${id}/cancel`, { note: note ?? null })).data?.data;
 
