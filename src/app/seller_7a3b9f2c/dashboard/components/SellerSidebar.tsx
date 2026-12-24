@@ -6,7 +6,7 @@ import {
   LayoutDashboard,
   Package,
   Gift,
-  Megaphone,
+  Megaphone, Tag,
   ChevronRight,
   Lock,
   PanelLeftClose,
@@ -39,6 +39,7 @@ const menuItems = [
   { id: "returns", label: "Returns", icon: <MdOutlineAssignmentReturn size={18} />, path: "/seller_7a3b9f2c/returns" },
   { id: "rfqs", label: "Quote Requests", icon: <AiOutlinePieChart size={18} />, path: "/seller_7a3b9f2c/conversions" },
   { id: "ads", label: "Promote", icon: <Megaphone size={18} />, path: "/seller_7a3b9f2c/ads" },
+  { id: "promotions", label: "Offers", icon: <Tag size={18} />, path: "/seller_7a3b9f2c/promotions" },
 ];
 
 const SellerSidebar = ({

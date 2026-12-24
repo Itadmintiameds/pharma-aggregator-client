@@ -201,7 +201,7 @@ export default function SearchBox({ initialQuery = "" }: SearchBoxProps) {
   const dropdownVisible = open && (items.length > 0 || loading);
 
   return (
-    <div ref={containerRef} className="relative h-11 w-full min-w-0 max-w-[720px] flex-1">
+    <div ref={containerRef} className="relative h-11 w-full min-w-0 flex-1">
       <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-500 w-5 h-5 pointer-events-none" />
 
       <input

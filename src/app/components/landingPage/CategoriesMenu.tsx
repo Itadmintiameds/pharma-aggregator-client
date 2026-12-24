@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Baby, ChevronDown, ChevronRight, LayoutGrid, Package, Pill, Sparkles, Sprout, Stethoscope, LucideIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Baby, ChevronDown, Package, Pill, Sparkles, Sprout, Stethoscope, LucideIcon } from "lucide-react";
 import {
   getConsumableDeviceCategories,
   getNonConsumableDeviceCategories,
@@ -10,21 +11,21 @@ import {
 import { getTherapeuticCategory } from "@/src/services/product/TherapeuticCategoryService";
 import { getProductCategories as getFoodInfantProductCategories } from "@/src/services/product/FoodInfantService";
 import { getCosmeticProductTypes } from "@/src/services/product/CosmeticService";
-import { STOREFRONT_CATEGORIES } from "@/src/utils/storefrontCategories";
 
 interface SubCategory {
   id: string | number;
   name: string;
 }
 
-const CATEGORY_ICONS: Record<number, LucideIcon> = {
-  1: Pill,
-  2: Sprout,
-  3: Baby,
-  4: Sparkles,
-  5: Package,
-  6: Stethoscope,
-};
+// Short labels for the nav row; ids match the storefront categories used by the search filter.
+const NAV_CATEGORIES: { id: number; label: string; fullName: string; Icon: LucideIcon }[] = [
+  { id: 1, label: "Drugs", fullName: "Drugs", Icon: Pill },
+  { id: 2, label: "Supplements", fullName: "Supplements / Nutraceuticals", Icon: Sprout },
+  { id: 3, label: "Food & Infant", fullName: "Food & Infant Nutrition", Icon: Baby },
+  { id: 4, label: "Personal Care", fullName: "Cosmetic & Personal Care", Icon: Sparkles },
+  { id: 5, label: "Consumables", fullName: "Consumable Medical Devices & Equipment", Icon: Package },
+  { id: 6, label: "Equipment", fullName: "Non-Consumable Medical Devices & Equipment", Icon: Stethoscope },
+];
 
 const toSubCategories = (raw: unknown, idKey: string, nameKey: string): SubCategory[] => {
   if (!Array.isArray(raw)) return [];
@@ -62,22 +63,22 @@ function subCategoryHref(parentId: number, sub: SubCategory): string {
 }
 
 /**
- * "All Categories" mega-menu for the header: one panel with the storefront's 6 top-level categories on the left and
- * the subcategories of the active one in a grid on the right (the first category is active when it opens).
- * Opens on click, closes on outside click or Escape. Below `md` only the category list shows.
+ * Category nav row for the header. Clicking a category opens a panel with its subcategories (click again to close);
+ * Closes on outside click or Escape.
+ * The panel is md+ only: on small screens the row scrolls horizontally and each item just navigates.
  */
 export default function CategoriesMenu() {
-  const [open, setOpen] = useState(false);
-  const [activeId, setActiveId] = useState<number>(STOREFRONT_CATEGORIES[0].id);
+  const [activeId, setActiveId] = useState<number | null>(null);
   const [cache, setCache] = useState<Record<number, SubCategory[]>>({});
   const [loadingId, setLoadingId] = useState<number | null>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLUListElement>(null);
   const requested = useRef<Set<number>>(new Set());
+  const router = useRouter();
 
-  const close = useCallback(() => setOpen(false), []);
+  const close = useCallback(() => setActiveId(null), []);
 
   useEffect(() => {
-    if (!open) return;
+    if (activeId === null) return;
     const onPointerDown = (e: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) close();
     };
@@ -90,7 +91,7 @@ export default function CategoriesMenu() {
       document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open, close]);
+  }, [activeId, close]);
 
   const activate = (id: number) => {
     setActiveId(id);
@@ -103,105 +104,70 @@ export default function CategoriesMenu() {
       .finally(() => setLoadingId((prev) => (prev === id ? null : prev)));
   };
 
-  const toggle = () => {
-    if (!open) activate(activeId); // the right-hand panel is never empty on open
-    setOpen((o) => !o);
-  };
-
-  const active = STOREFRONT_CATEGORIES.find((c) => c.id === activeId) ?? STOREFRONT_CATEGORIES[0];
-  const subs = cache[active.id];
-
   return (
-    <div ref={rootRef} className="relative shrink-0">
-      <button
-        type="button"
-        onClick={toggle}
-        aria-haspopup="true"
-        aria-expanded={open}
-        className={`flex h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-700 ${
-          open ? "bg-primary-900 text-white" : "bg-primary-50 text-primary-900 hover:bg-primary-100"
-        }`}
-      >
-        <LayoutGrid size={16} aria-hidden="true" />
-        <span className="hidden sm:inline">All Categories</span>
-        <span className="sm:hidden">Categories</span>
-        <ChevronDown size={16} aria-hidden="true" className={`transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-
-      {open && (
-        <div className="absolute left-0 top-full z-[60] mt-2 flex w-[min(92vw,20rem)] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl md:w-[46rem]">
-          {/* ---------------- categories ---------------- */}
-          <div role="menu" aria-label="Product categories" className="flex w-full flex-col bg-gray-50 md:w-72 md:shrink-0 md:border-r md:border-gray-200">
-            <ul className="flex-1 py-2">
-              {STOREFRONT_CATEGORIES.map((category) => {
-                const Icon = CATEGORY_ICONS[category.id] ?? Package;
-                const isActive = activeId === category.id;
-                return (
-                  <li key={category.id} onMouseEnter={() => activate(category.id)}>
-                    <Link
-                      href={`/search?categoryId=${category.id}`}
-                      role="menuitem"
-                      onClick={close}
-                      onFocus={() => activate(category.id)}
-                      className={`mx-2 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${
-                        isActive ? "bg-white font-semibold text-primary-900 shadow-sm ring-1 ring-primary-100" : "text-gray-700 hover:bg-white"
-                      }`}
-                    >
-                      <span
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                          isActive ? "bg-primary-900 text-white" : "bg-white text-primary-800 ring-1 ring-gray-200"
-                        }`}
-                      >
-                        <Icon size={16} aria-hidden="true" />
-                      </span>
-                      <span className="min-w-0 flex-1 leading-snug">{category.name}</span>
-                      <ChevronRight size={14} aria-hidden="true" className={`shrink-0 ${isActive ? "text-primary-800" : "text-gray-400"}`} />
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-            <Link
-              href="/search?sort=newest"
-              onClick={close}
-              className="border-t border-gray-200 px-5 py-3 text-sm font-semibold text-primary-800 no-underline hover:bg-white hover:no-underline"
+    <ul ref={rootRef} className="flex items-center gap-3" aria-label="Product categories">
+      {NAV_CATEGORIES.map((category) => {
+        const isOpen = activeId === category.id;
+        const subs = cache[category.id];
+        return (
+          <li key={category.id} className="relative shrink-0">
+            <button
+              type="button"
+              aria-haspopup="true"
+              aria-expanded={isOpen}
+              onClick={() => {
+                // No room for the panel on small screens: go straight to the category's results.
+                if (window.innerWidth < 768) {
+                  close();
+                  router.push(`/search?categoryId=${category.id}`);
+                } else if (isOpen) {
+                  close();
+                } else {
+                  activate(category.id);
+                }
+              }}
+              className={`group flex h-11 items-center gap-2.5 rounded-xl pl-2 pr-3 text-sm font-semibold text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+                isOpen ? "bg-white/15" : "hover:bg-white/10"
+              }`}
             >
-              View all products
-            </Link>
-          </div>
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg text-white">
+                <category.Icon size={16} aria-hidden="true" />
+              </span>
+              {category.label}
+              <ChevronDown
+                size={14}
+                aria-hidden="true"
+                className={`hidden text-white transition-transform md:block ${isOpen ? "rotate-180" : ""}`}
+              />
+            </button>
 
-          {/* ---------------- subcategories (md and up) ---------------- */}
-          <div className="hidden min-w-0 flex-1 flex-col md:flex">
-            <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-6 py-4">
-              <h3 className="truncate text-base font-semibold text-gray-900">{active.name}</h3>
-              <Link
-                href={`/search?categoryId=${active.id}`}
-                onClick={close}
-                className="shrink-0 text-sm font-semibold text-primary-800 no-underline hover:text-primary-600 hover:no-underline"
-              >
-                View all
-              </Link>
-            </div>
-            <div className="max-h-[22rem] flex-1 overflow-y-auto px-4 py-3">
-              {loadingId === active.id && !subs && <p className="px-2 py-2 text-sm text-gray-400">Loading…</p>}
-              {subs?.length === 0 && <p className="px-2 py-2 text-sm text-gray-400">No subcategories yet</p>}
-              <ul className="grid grid-cols-2 gap-x-2">
-                {subs?.map((sub) => (
-                  <li key={sub.id}>
-                    <Link
-                      href={subCategoryHref(active.id, sub)}
-                      onClick={close}
-                      className="block truncate rounded-lg px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-primary-50 hover:text-primary-800"
-                    >
-                      {sub.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+            {isOpen && (
+              <div className="absolute left-0 top-full z-[60] hidden w-[28rem] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl md:block">
+                <div className="border-b border-gray-100 px-5 py-3">
+                  <h3 className="truncate text-sm font-semibold text-gray-900">{category.fullName}</h3>
+                </div>
+                <div className="max-h-[22rem] overflow-y-auto px-3 py-3">
+                  {loadingId === category.id && !subs && <p className="px-2 py-2 text-sm text-gray-400">Loading…</p>}
+                  {subs?.length === 0 && <p className="px-2 py-2 text-sm text-gray-400">No subcategories yet</p>}
+                  <ul className="grid grid-cols-2 gap-x-2">
+                    {subs?.map((sub) => (
+                      <li key={sub.id}>
+                        <Link
+                          href={subCategoryHref(category.id, sub)}
+                          onClick={close}
+                          className="block truncate rounded-lg px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-primary-50 hover:text-primary-800"
+                        >
+                          {sub.name}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

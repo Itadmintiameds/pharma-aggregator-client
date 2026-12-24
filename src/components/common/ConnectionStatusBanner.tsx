@@ -18,7 +18,9 @@ const STYLES: Record<ConnectionState, string> = {
   restored: "bg-emerald-600",
 };
 
-const CHECK_INTERVAL_MS = 4000;
+// Healthy: check rarely, so idle tabs add little load. While disconnected: check often, to notice recovery quickly.
+const CHECK_INTERVAL_MS = 30_000;
+const RETRY_INTERVAL_MS = 4000;
 const PROBE_TIMEOUT_MS = 3500;
 const RESTORED_VISIBLE_MS = 3000;
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -75,6 +77,7 @@ export default function ConnectionStatusBanner() {
       const result = await checkConnection();
       if (cancelled) return;
       const current = stateRef.current;
+      clearTimeout(loopTimer);
 
       if (result === "ok") {
         if (current === "offline" || current === "reconnecting") {
@@ -85,7 +88,8 @@ export default function ConnectionStatusBanner() {
         if (hideTimer) clearTimeout(hideTimer);
         set(result === "offline" ? "offline" : "reconnecting");
       }
-      loopTimer = setTimeout(run, CHECK_INTERVAL_MS);
+      // hidden tabs stop checking; showing the tab again checks at once
+      if (!document.hidden) loopTimer = setTimeout(run, result === "ok" ? CHECK_INTERVAL_MS : RETRY_INTERVAL_MS);
     };
 
     const onOffline = () => {
@@ -97,12 +101,19 @@ export default function ConnectionStatusBanner() {
       void run();
     };
 
+    const onVisibility = () => {
+      if (document.hidden) clearTimeout(loopTimer);
+      else void run();
+    };
+
+    document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("offline", onOffline);
     window.addEventListener("online", onOnline);
     void run();
 
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("offline", onOffline);
       window.removeEventListener("online", onOnline);
       if (hideTimer) clearTimeout(hideTimer);

@@ -6,12 +6,12 @@ import { useSearchParams } from "next/navigation";
 import LandingHeader from "./LandingHeader";
 import Footer from "./Footer";
 import ProductGrid from "./ProductGrid";
-import FeatureBrands from "./FeatureBrands";
 import PromoBanner from "./PromoBanner";
-import CategoryTiles from "./CategoryTiles";
-import QuickNavRail from "./QuickNavRail";
 import ProductRail from "./ProductRail";
-import TrustStrip from "./TrustStrip";
+import FeaturedProductsSection from "./promotions/FeaturedProductsSection";
+import DealsSection from "./promotions/DealsSection";
+import FeaturedBrandsSection from "./promotions/FeaturedBrandsSection";
+import TrendingProductsSection from "./promotions/TrendingProductsSection";
 import LoginModal from "../../modals/LoginModals/LoginModals";
 import toast from "react-hot-toast";
 
@@ -62,18 +62,20 @@ const Home = () => {
     <div className="min-h-screen">
       {/* Header — kept outside the zoomed wrapper below so it stays at normal size */}
       <LandingHeader />
+    
 
       <div>
-        {/* Marketplace layout: quick-nav rail on the left (desktop), sections on the right. */}
         <main className="bg-gray-100 pt-38">
           <div className="mx-auto flex max-w-[1400px] gap-5 px-4 py-5 sm:px-6">
-            <QuickNavRail />
             <div className="min-w-0 flex-1">
+              
               <PromoBanner />
-              <CategoryTiles />
-              <FeatureBrands />
+                
+              <FeaturedProductsSection />
+              <DealsSection />
+              <FeaturedBrandsSection />
+              <TrendingProductsSection />
               <ProductRail title="Newest Arrivals" subtitle="Recently listed by verified sellers" params={{ sort: "newest" }} />
-              <TrustStrip />
               <ProductRail title="Best Prices" subtitle="Lowest price first, in stock only" params={{ sort: "price_asc", inStockOnly: true }} />
               <ProductGrid />
             </div>
