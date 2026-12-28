@@ -11,6 +11,7 @@ import BuyerLoginModal from "@/src/app/buyer_e8d45a1b/components/BuyerLoginModal
 import BuyerSignupModal from "@/src/app/buyer_e8d45a1b/components/BuyerSignupModal";
 import { BuyerCartDrawerProvider } from "@/src/app/buyer_e8d45a1b/context/BuyerCartDrawerContext";
 import GlobalCartDrawer from "@/src/app/components/GlobalCartDrawer";
+import ConnectionStatusBanner from "@/src/components/common/ConnectionStatusBanner";
 
 const notoSans = Noto_Sans({
   subsets: ["latin"],
@@ -71,6 +72,7 @@ export default function RootLayout({
             <BuyerSignupModal />
           </BuyerLoginModalProvider>
         </CartProvider>
+        <ConnectionStatusBanner />
         <ToastContainer
           position="top-right"
           autoClose={3000}

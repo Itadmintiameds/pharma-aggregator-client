@@ -41,7 +41,12 @@ export default function BuyerReturnsPage() {
       order.sellerOrders.forEach((so) =>
         so.items.forEach((item) => {
           if (item.orderItemId != null) {
-            map[item.orderItemId] = { unitPrice: item.unitPriceSnapshot, isQuote: order.quoteRequestId != null, orderId: order.orderId };
+            map[item.orderItemId] = {
+              unitPrice: item.unitPriceSnapshot,
+              isQuote: order.quoteRequestId != null,
+              orderId: order.orderId,
+              productId: item.productId,
+            };
           }
         })
       )
@@ -56,7 +61,9 @@ export default function BuyerReturnsPage() {
   const safePage = Math.min(page, totalPages);
   const pageReturns = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
   const products = useProductSummaries(
-    pageReturns.flatMap((r) => r.lines.map((l) => l.productId).filter((id): id is string => !!id))
+    pageReturns.flatMap((r) =>
+      r.lines.map((l) => l.productId ?? orderItems[l.orderItemId]?.productId).filter((id): id is string => !!id)
+    )
   );
 
   return (

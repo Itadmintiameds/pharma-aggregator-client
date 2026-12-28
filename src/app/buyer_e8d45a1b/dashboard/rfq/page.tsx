@@ -20,6 +20,7 @@ import {
   useProductSummaries,
 } from "@/src/app/commonComponents/cardUi";
 import { formatMoney } from "@/src/utils/dashboardFormat";
+import ProductPreviewModal, { type PreviewRow } from "@/src/app/commonComponents/ProductPreviewModal";
 
 const STATUS_FILTERS = ["ALL", "PENDING", "QUOTED", "ACCEPTED", "ORDER_PLACED", "REJECTED", "EXPIRED"];
 
@@ -69,6 +70,7 @@ function QuoteCard({
   onPlaceOrder: () => void;
 }) {
   const { status, quotedPrice } = request;
+  const [showProduct, setShowProduct] = useState(false);
   const expired = isQuoteExpired(request.quoteValidUntil);
   const listed = product?.listedPrice;
   const unit = request.unit ?? "units";
@@ -85,7 +87,14 @@ function QuoteCard({
       id={`quote-${request.quoteRequestId}`}
       className="scroll-mt-24 overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm"
     >
-      <div className="flex items-center gap-3 border-b border-neutral-100 bg-neutral-50/60 px-4 py-1.5">
+      <div className="relative flex items-center gap-3 border-b border-neutral-100 bg-neutral-50/60 px-4 py-1.5 hover:bg-neutral-100/70">
+        {/* Covers the whole header, so a click on the product opens its details popup. */}
+        <button
+          type="button"
+          aria-label={`View details of ${request.productName}`}
+          onClick={() => setShowProduct(true)}
+          className="absolute inset-0 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-800"
+        />
         <ProductThumb size="sm" src={product?.image} alt={request.productName} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-heading font-bold text-pneutral-900">{request.productName}</p>
@@ -231,6 +240,32 @@ function QuoteCard({
               : "This quote ran out before it was accepted. You can raise a new request from the product page."}
           </p>
         </div>
+      )}
+
+      {showProduct && (
+        <ProductPreviewModal
+          productId={request.productId}
+          productName={request.productName}
+          lineTitle="In your quote"
+          lineRows={
+            (
+              [
+                { label: "Quote", value: `#${request.quoteRequestId}` },
+                { label: "Type", value: TYPE_LABELS[request.requestType] ?? request.requestType },
+                { label: "Quantity", value: `${request.quantity} ${unit}` },
+                request.targetPrice != null
+                  ? { label: "Your target price", value: `${formatMoney(request.targetPrice)} / unit` }
+                  : null,
+                quotedPrice != null ? { label: "Seller's quote", value: `${formatMoney(quotedPrice)} / unit` } : null,
+                request.quoteValidUntil
+                  ? { label: expired ? "Expired on" : "Valid until", value: formatDate(request.quoteValidUntil) }
+                  : null,
+                { label: "Status", value: prettyStatus(status) },
+              ] as (PreviewRow | null)[]
+            ).filter((row): row is PreviewRow => row !== null)
+          }
+          onClose={() => setShowProduct(false)}
+        />
       )}
     </div>
   );

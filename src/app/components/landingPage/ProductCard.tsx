@@ -9,6 +9,7 @@ import { buyerAuthService } from "@/src/services/buyer/buyerAuthService";
 import { useBuyerCartDrawer } from "@/src/app/buyer_e8d45a1b/context/BuyerCartDrawerContext";
 import { useBuyerLoginModal } from "@/src/app/buyer_e8d45a1b/context/BuyerLoginModalContext";
 import { BuyerProduct } from "@/src/types/buyer/product";
+import BlurredSellerName from "@/src/app/commonComponents/BlurredSellerName";
 import { rememberSearchContext, SearchContext, trackSearchEvent } from "@/src/services/buyer/searchEvents";
 
 /** At or below this many units an in-stock product is flagged as running low. */
@@ -20,6 +21,8 @@ interface ProductCardProps {
   searchContext?: SearchContext;
   /** Dense marketplace card for the home page rows/grid: small image, one-line meta, a single Add button. */
   compact?: boolean;
+  /** A live Deal of the Day price to show instead of the normal one. Display only: the server applies it to the order. */
+  dealPrice?: { price: number; was: number | null };
 }
 
 /** Placeholder with the same shape as a card, shown while a list of products loads. */
@@ -43,7 +46,7 @@ export function ProductCardSkeleton({ compact = false }: { compact?: boolean }) 
  * once - nothing hides behind a hover, so it works on touch screens too - and every card has the same height so a row
  * stays tidy. A visitor who is not logged in sees the price blurred and is asked to sign up when they try to buy.
  */
-export default function ProductCard({ product, searchContext, compact = false }: ProductCardProps) {
+export default function ProductCard({ product, searchContext, compact = false, dealPrice }: ProductCardProps) {
   const { items: cartItems, addItem, updateQuantity } = useCart();
   const { openCart } = useBuyerCartDrawer();
   const { openSignupModal, openLoginModal } = useBuyerLoginModal();
@@ -52,11 +55,12 @@ export default function ProductCard({ product, searchContext, compact = false }:
   const image = product.productImages?.[0]?.productImage;
   const cartQuantity = cartItems.find((item) => item.productId === product.productId)?.quantity ?? 0;
 
-  const sellingPrice = pricing?.sellingPrice ?? pricing?.mrp;
-  const mrp = pricing?.mrp;
+  const sellingPrice = dealPrice?.price ?? pricing?.sellingPrice ?? pricing?.mrp;
+  // The struck-through price: the pre-deal price for a deal, otherwise the MRP.
+  const wasPrice = dealPrice ? dealPrice.was ?? undefined : pricing?.sellingPrice != null ? pricing.mrp : undefined;
   const discount =
-    mrp != null && pricing?.sellingPrice != null && mrp > pricing.sellingPrice
-      ? Math.round(((mrp - pricing.sellingPrice) / mrp) * 100)
+    wasPrice != null && sellingPrice != null && wasPrice > sellingPrice
+      ? Math.round(((wasPrice - sellingPrice) / wasPrice) * 100)
       : null;
   const lowStock = !unavailable && maxQuantity != null && maxQuantity <= LOW_STOCK_UNITS;
   const atMax = maxQuantity != null && cartQuantity >= maxQuantity;
@@ -167,7 +171,11 @@ export default function ProductCard({ product, searchContext, compact = false }:
           <p className="line-clamp-2 text-sm text-gray-500">{product.productDescription}</p>
         )}
         <p className={`mt-0.5 flex items-center gap-x-1.5 truncate text-gray-500 ${compact ? "text-[10px]" : "text-[11px]"}`}>
-          {product.sellerName && <span className="truncate">By {product.sellerName}</span>}
+          {product.sellerName && (
+            <span className="truncate">
+              By <BlurredSellerName name={product.sellerName} visible={isBuyerLoggedIn} />
+            </span>
+          )}
           {minQuantity > 1 && <span className="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-600">Min {minQuantity}</span>}
         </p>
 
@@ -179,8 +187,8 @@ export default function ProductCard({ product, searchContext, compact = false }:
                 title={isBuyerLoggedIn ? undefined : "Login to view price"}
               >
                 <span className={priceCls}>₹{sellingPrice}</span>
-                {mrp != null && pricing?.sellingPrice != null && mrp > pricing.sellingPrice && (
-                  <span className="text-xs text-gray-400 line-through">₹{mrp}</span>
+                {wasPrice != null && wasPrice > sellingPrice && (
+                  <span className="text-xs text-gray-400 line-through">₹{wasPrice}</span>
                 )}
                 <span className="text-[11px] text-gray-400">/ unit</span>
               </div>

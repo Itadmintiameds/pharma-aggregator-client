@@ -12,6 +12,7 @@ import { getProductsByIds } from "@/src/services/buyer/buyerProductService";
 import { buyerAuthService } from "@/src/services/buyer/buyerAuthService";
 import { isCartItemUnavailable } from "@/src/utils/cartAvailability";
 import { returnPolicyLabel } from "@/src/utils/returnPolicy";
+import BlurredSellerName from "@/src/app/commonComponents/BlurredSellerName";
 
 // B2B order quantities can run into the hundreds/thousands, where a ±1
 // stepper alone means dozens of clicks to reach a usable value — this lets
@@ -184,7 +185,12 @@ export default function CartPage() {
                         </p>
                         {item.sellerName && (
                           <p className="text-p4 font-body text-pneutral-500 truncate">
-                            Sold by <span className="font-medium text-pneutral-700">{item.sellerName}</span>
+                            Sold by{" "}
+                            <BlurredSellerName
+                              name={item.sellerName}
+                              visible={isBuyerLoggedIn}
+                              className="font-medium text-pneutral-700"
+                            />
                           </p>
                         )}
                         <p className="text-p4 font-body text-pneutral-500">

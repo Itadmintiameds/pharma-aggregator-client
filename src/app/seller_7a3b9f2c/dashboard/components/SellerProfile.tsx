@@ -2933,6 +2933,20 @@ for (const productName of formData.productTypes) {
       return false;
     }
     
+    // A newly enabled category (no existing document) must come with its license file,
+    // since it goes to admin for approval.
+    const isNewCategory = !profileData?.documents?.some(
+      doc => doc.productTypes?.productTypeName === productName
+    );
+    const hasLicenseCopy = !!licenseData.file ||
+      (!!licenseData.fileUrl && licenseData.fileUrl !== "PENDING");
+    if (isNewCategory && !hasLicenseCopy) {
+      setLicenseCertErrors(prev => ({ ...prev, [productName]: true }));
+      scrollToError('license-format', productName);
+      toast.error(`${productName}: Please upload the license copy for the new category`);
+      return false;
+    }
+
     // NEW: Check if date gap exceeds 5 years
     if (isDateGapExceedingFiveYears(licenseData.issueDate, licenseData.expiryDate)) {
       setLicenseDateErrors(prev => ({ 
