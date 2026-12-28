@@ -5,6 +5,7 @@ import { toast } from "react-toastify";
 import { getSellerQuoteRequests, respondToQuoteRequest } from "@/src/services/seller/quoteRequestService";
 import { QuoteRequest } from "@/src/types/quote/quoteRequest";
 import { ProductSummary, ProductThumb, StatusBadge, prettyStatus, useProductSummaries } from "../components/sellerCardUi";
+import ProductPreviewModal, { type PreviewRow } from "@/src/app/commonComponents/ProductPreviewModal";
 
 const STATUS_FILTERS = ["ALL", "PENDING", "QUOTED", "ACCEPTED", "ORDER_PLACED", "REJECTED", "EXPIRED"];
 
@@ -125,6 +126,7 @@ function QuoteRequestCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [responding, setResponding] = useState(false);
+  const [showProduct, setShowProduct] = useState(false);
 
   const handleRespond = async (quotedPrice: number, quoteValidUntil: string, sellerNotes: string) => {
     setBusy(true);
@@ -163,7 +165,14 @@ function QuoteRequestCard({
       id={`quote-${request.quoteRequestId}`}
       className="scroll-mt-24 overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm"
     >
-      <div className="flex items-center gap-3 border-b border-neutral-100 bg-neutral-50/60 px-4 py-1.5">
+      <div className="relative flex items-center gap-3 border-b border-neutral-100 bg-neutral-50/60 px-4 py-1.5 hover:bg-neutral-100/70">
+        {/* Covers the whole header, so a click on the product opens its details popup. */}
+        <button
+          type="button"
+          aria-label={`View details of ${request.productName}`}
+          onClick={() => setShowProduct(true)}
+          className="absolute inset-0 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-800"
+        />
         <ProductThumb size="sm" src={product?.image} alt={request.productName} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-heading font-bold text-pneutral-900">{request.productName}</p>
@@ -266,6 +275,32 @@ function QuoteRequestCard({
             />
           )}
         </div>
+      )}
+
+      {showProduct && (
+        <ProductPreviewModal
+          productId={request.productId}
+          productName={request.productName}
+          lineTitle="In this quote request"
+          lineRows={
+            (
+              [
+                { label: "Quote", value: `#${request.quoteRequestId}` },
+                { label: "Type", value: TYPE_LABELS[request.requestType] ?? request.requestType },
+                { label: "Quantity", value: `${request.quantity} ${unitLabel}` },
+                request.targetPrice != null
+                  ? { label: "Buyer's target price", value: `${money(request.targetPrice)} / unit` }
+                  : null,
+                quoted != null ? { label: "Your quote", value: `${money(quoted)} / unit` } : null,
+                request.quoteValidUntil ? { label: "Valid until", value: formatDate(request.quoteValidUntil) } : null,
+                { label: "Status", value: prettyStatus(request.status) },
+              ] as (PreviewRow | null)[]
+            ).filter((row): row is PreviewRow => row !== null)
+          }
+          hideSeller
+          fullPageHref={`/seller_7a3b9f2c/products/view/${encodeURIComponent(request.productId)}`}
+          onClose={() => setShowProduct(false)}
+        />
       )}
     </div>
   );

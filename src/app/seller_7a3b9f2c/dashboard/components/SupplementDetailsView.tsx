@@ -126,7 +126,7 @@ export default function SupplementDetailsView({
   displayImages = [],
   suppAttr,
   storageConditionName,
-  placeholderImage = "/assets/images/SellerMed.jpg",
+  placeholderImage = "/icons/Tumbnail.svg",
   manufacturerName,
   brochureUrl,
   onEdit,

@@ -29,7 +29,9 @@ export function RailShell({
     if (el) el.scrollBy({ left: dir * el.clientWidth * 0.85, behavior: "smooth" });
   };
   return (
-    <section className="py-6">
+    // No bottom padding: the scroller below already has pb-3, and the next section adds its own top padding. Stacking
+    // all three left a ~60px empty band between sections.
+    <section className="pt-5">
       <div className="mb-4 flex items-end justify-between gap-4">
         <div>
           <h2 className="text-xl font-semibold text-gray-900 sm:text-2xl">{title}</h2>

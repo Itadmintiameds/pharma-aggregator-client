@@ -70,6 +70,7 @@ export default function SellerLayout({
       "/seller_7a3b9f2c/conversions",
       "/seller_7a3b9f2c/settings",
       "/seller_7a3b9f2c/shipment",
+      "/seller_7a3b9f2c/promotions",
     ];
     return protectedPaths.some(protectedPath => pathname.startsWith(protectedPath));
   };

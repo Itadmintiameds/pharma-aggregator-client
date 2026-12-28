@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
+import ProductPreviewModal, { type PreviewRow } from "@/src/app/commonComponents/ProductPreviewModal";
 import { RETURN_STEPS, ReturnLine, ReturnRequest, reasonLabel, units } from "@/src/types/buyer/returns";
 import ReturnActions from "@/src/app/components/orders/ReturnActions";
 import {
@@ -14,7 +16,7 @@ import { formatMoney } from "@/src/utils/dashboardFormat";
 import ReturnEvidenceGallery from "./ReturnEvidenceGallery";
 
 /** What an order item was bought at (taken from the order the return belongs to). */
-export type OrderItemInfo = { unitPrice?: number; isQuote: boolean; orderId?: string };
+export type OrderItemInfo = { unitPrice?: number; isQuote: boolean; orderId?: string; productId?: string };
 
 const inspected = (status: string) => status === "RECEIVED" || status === "REFUNDED" || status === "CLOSED";
 
@@ -64,6 +66,8 @@ export default function BuyerReturnCard({
   hideOrderLink?: boolean;
 }) {
   const { status, lines } = returnRequest;
+  // The product whose details popup is open (clicking a product row).
+  const [preview, setPreview] = useState<{ productId?: string; productName?: string; rows: PreviewRow[] } | null>(null);
   const negative = status === "REJECTED" || status === "CLOSED" || status === "CANCELLED";
   const stepIndex = RETURN_STEPS.indexOf(status);
   const orderId = returnRequest.orderId ?? lines.map((l) => orderItems[l.orderItemId]?.orderId).find(Boolean);
@@ -120,21 +124,47 @@ export default function BuyerReturnCard({
       <ul className="divide-y divide-neutral-100 px-4">
         {lines.map((l) => {
           const info = orderItems[l.orderItemId];
+          // The return line itself carries no productId, so fall back to the order item it was raised against.
+          const productId = l.productId ?? info?.productId;
           const refund = l.refundAmount != null && l.refundAmount > 0 ? l.refundAmount : null;
           return (
-            <li key={l.lineId} className="flex items-center gap-3 py-2">
-              <ProductThumb size="sm" src={l.productId ? products[l.productId]?.image : undefined} alt={l.productName ?? "Product"} />
+            <li key={l.lineId} className="relative -mx-4 flex items-center gap-3 px-4 py-2 hover:bg-neutral-50">
+              {/* Covers the whole row, so a click anywhere on the product opens its details popup. */}
+              <button
+                type="button"
+                aria-label={`View details of ${l.productName ?? "this product"}`}
+                onClick={() =>
+                  setPreview({
+                    productId,
+                    productName: l.productName,
+                    rows: ([
+                      { label: "Return", value: `#${returnRequest.returnId}` },
+                      { label: "What happened", value: lineSummary(returnRequest, l) },
+                      info?.unitPrice != null
+                        ? { label: info.isQuote ? "Quotation price" : "Price paid", value: `${formatMoney(info.unitPrice)} / unit` }
+                        : null,
+                      l.lineTotal != null ? { label: "Line total", value: formatMoney(l.lineTotal) } : null,
+                      refund != null
+                        ? { label: l.refundedAt ? "Refunded" : "Refund", value: formatMoney(refund) }
+                        : null,
+                      orderId ? { label: "Order", value: orderId } : null,
+                    ] as (PreviewRow | null)[]).filter((row): row is PreviewRow => row !== null),
+                  })
+                }
+                className="absolute inset-0 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-800"
+              />
+              <ProductThumb size="sm" src={productId ? products[productId]?.image : undefined} alt={l.productName ?? "Product"} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[13px] font-semibold text-neutral-900">{l.productName ?? "Item"}</p>
                 <p className="mt-0.5 text-xs text-neutral-600">
-                  {l.productId && l.productId !== l.productName && (
-                    <span className="mr-2 text-neutral-400">{l.productId}</span>
+                  {productId && productId !== l.productName && (
+                    <span className="mr-2 text-neutral-400">{productId}</span>
                   )}
                   <span className="font-semibold text-neutral-800">{lineSummary(returnRequest, l)}</span>
                 </p>
                 <UnitPriceLines
                   unitPrice={info?.unitPrice}
-                  listedPrice={l.productId ? products[l.productId]?.listedPrice : undefined}
+                  listedPrice={productId ? products[productId]?.listedPrice : undefined}
                   isQuote={info?.isQuote ?? false}
                 />
               </div>
@@ -222,6 +252,16 @@ export default function BuyerReturnCard({
         <div className="border-t border-neutral-100 px-4 pb-2.5 pt-0.5">
           <ReturnActions returnRequest={returnRequest} buyerId={buyerId} onChanged={onChanged} />
         </div>
+      )}
+
+      {preview && (
+        <ProductPreviewModal
+          productId={preview.productId}
+          productName={preview.productName}
+          lineTitle="In this return"
+          lineRows={preview.rows}
+          onClose={() => setPreview(null)}
+        />
       )}
     </div>
   );

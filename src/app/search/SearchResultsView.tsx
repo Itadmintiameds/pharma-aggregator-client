@@ -234,55 +234,25 @@ export default function SearchResultsView() {
   return (
     <>
       <LandingHeader searchQuery={state.q} />
-      <main className="pt-38 min-h-screen bg-neutral-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-          <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
-            <div>
-              <h1 className="text-h5 font-heading font-semibold text-neutral-900">
-                {state.q.trim() ? <>Results for “{state.q.trim()}”</> : "All products"}
-              </h1>
-              {data && !loading && (
-                <p className="text-sm text-neutral-500 mt-0.5">
-                  {data.totalResults.toLocaleString("en-IN")} {data.totalResults === 1 ? "product" : "products"}
-                </p>
+      <main className="pt-32 min-h-screen bg-neutral-50">
+        <div className="max-w-[1600px] mx-auto px-3 sm:px-4 pt-3 pb-5">
+          {/* Visible title and count removed by design; kept for screen readers. */}
+          <h1 className="sr-only">{state.q.trim() ? <>Results for “{state.q.trim()}”</> : "All products"}</h1>
+
+          {/* Below lg the filters live behind a toggle; from lg the sidebar is always shown, so no row is needed. */}
+          <div className="mb-3 lg:hidden">
+            <button
+              type="button"
+              onClick={() => setShowFilters((open) => !open)}
+              aria-expanded={showFilters}
+              className="flex h-10 items-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 text-sm font-medium text-neutral-800 shadow-sm"
+            >
+              <SlidersHorizontal size={16} />
+              {showFilters ? "Hide filters" : "Filters"}
+              {sidebarActiveCount > 0 && (
+                <span className="rounded-full bg-primary-900 px-1.5 text-xs font-semibold text-white">{sidebarActiveCount}</span>
               )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={state.inStockOnly}
-                onClick={() => update({ inStockOnly: !state.inStockOnly })}
-                className="flex items-center gap-2 text-xs font-medium text-neutral-700"
-              >
-                <span className={`relative h-5 w-9 rounded-full transition-colors ${state.inStockOnly ? "bg-primary-800" : "bg-neutral-300"}`}>
-                  <span
-                    className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${
-                      state.inStockOnly ? "left-[18px]" : "left-0.5"
-                    }`}
-                  />
-                </span>
-                In stock only
-              </button>
-
-              <span className="hidden h-6 w-px bg-neutral-200 sm:block" aria-hidden />
-
-              <SortDropdown value={state.sort} options={sortOptions} onChange={(value) => update({ sort: value as SearchSort })} />
-
-              <button
-                type="button"
-                onClick={() => setShowFilters((open) => !open)}
-                aria-expanded={showFilters}
-                className="flex h-10 items-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 text-sm font-medium text-neutral-800 shadow-sm lg:hidden"
-              >
-                <SlidersHorizontal size={16} />
-                {showFilters ? "Hide filters" : "Filters"}
-                {sidebarActiveCount > 0 && (
-                  <span className="rounded-full bg-primary-900 px-1.5 text-xs font-semibold text-white">{sidebarActiveCount}</span>
-                )}
-              </button>
-            </div>
+            </button>
           </div>
 
           {activeFilters.length > 0 && (
@@ -307,6 +277,29 @@ export default function SearchResultsView() {
             <aside className={`${showFilters ? "block" : "hidden"} lg:block lg:w-72 shrink-0`}>{sidebar}</aside>
 
             <section className="flex-1 min-w-0">
+              <div className="mb-3 flex flex-wrap items-center justify-end gap-x-5 gap-y-3">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={state.inStockOnly}
+                  onClick={() => update({ inStockOnly: !state.inStockOnly })}
+                  className="flex items-center gap-2 text-xs font-medium text-neutral-700"
+                >
+                  <span className={`relative h-5 w-9 rounded-full transition-colors ${state.inStockOnly ? "bg-primary-800" : "bg-neutral-300"}`}>
+                    <span
+                      className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${
+                        state.inStockOnly ? "left-[18px]" : "left-0.5"
+                      }`}
+                    />
+                  </span>
+                  In stock only
+                </button>
+
+                <span className="hidden h-6 w-px bg-neutral-200 sm:block" aria-hidden />
+
+                <SortDropdown value={state.sort} options={sortOptions} onChange={(value) => update({ sort: value as SearchSort })} />
+              </div>
+
               {loading && !data && <p className="text-neutral-500">Searching…</p>}
 
               {error && (

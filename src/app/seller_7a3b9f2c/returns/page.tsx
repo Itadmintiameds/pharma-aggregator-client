@@ -8,6 +8,7 @@ import { decideReturn, getSellerReturns, receiveReturn } from "@/src/services/se
 import { ReturnLine, ReturnRequest, reasonLabel, units } from "@/src/types/buyer/returns";
 import { proRate } from "@/src/utils/pricing";
 import ReturnEvidenceGallery from "@/src/app/components/orders/ReturnEvidenceGallery";
+import ProductPreviewModal, { type PreviewRow } from "@/src/app/commonComponents/ProductPreviewModal";
 
 const STATUS_FILTERS = [
   "ALL",
@@ -279,11 +280,13 @@ function ReturnCard({
   sellerId: string;
   products: Record<string, ProductSummary>;
   /** What each order item was bought at (from the seller order the return belongs to). */
-  orderItems: Record<number, { unitPrice?: number; isQuote: boolean }>;
+  orderItems: Record<number, { unitPrice?: number; isQuote: boolean; productId?: string }>;
   onChanged: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The product whose details popup is open (clicking a product row).
+  const [preview, setPreview] = useState<{ productId?: string; productName?: string; rows: PreviewRow[] } | null>(null);
 
   const run = async (action: () => Promise<unknown>) => {
     setBusy(true);
@@ -327,17 +330,41 @@ function ReturnCard({
         {lines.map((l) => {
           const info = orderItems[l.orderItemId];
           const unitPrice = info?.unitPrice;
-          const listed = l.productId ? products[l.productId]?.listedPrice : undefined;
+          // The return line itself carries no productId, so fall back to the order item it was raised against.
+          const productId = l.productId ?? info?.productId;
+          const listed = productId ? products[productId]?.listedPrice : undefined;
           const showListed = listed != null && unitPrice != null && Math.abs(listed - unitPrice) > 0.005;
           const vsListed = info?.isQuote && showListed ? Math.round(((unitPrice! - listed!) / listed!) * 100) : null;
           return (
-          <li key={l.lineId} className="flex items-center gap-3 py-1.5">
-            <ProductThumb size="sm" src={l.productId ? products[l.productId]?.image : undefined} alt={l.productName ?? "Product"} />
+          <li key={l.lineId} className="relative -mx-4 flex items-center gap-3 px-4 py-1.5 hover:bg-neutral-50">
+            {/* Covers the whole row, so a click anywhere on the product opens its details popup. */}
+            <button
+              type="button"
+              aria-label={`View details of ${l.productName ?? "this product"}`}
+              onClick={() =>
+                setPreview({
+                  productId,
+                  productName: l.productName,
+                  rows: ([
+                    { label: "Return", value: `#${returnRequest.returnId}` },
+                    { label: "Quantity", value: units(l.quantity) },
+                    unitPrice != null
+                      ? { label: info?.isQuote ? "Quotation price" : "Order price", value: `₹${unitPrice.toFixed(2)} / unit` }
+                      : null,
+                    l.lineTotal != null ? { label: "Line total", value: `₹${l.lineTotal.toFixed(2)}` } : null,
+                    { label: "Order", value: returnRequest.sellerOrderId },
+                    { label: "Status", value: prettyStatus(status) },
+                  ] as (PreviewRow | null)[]).filter((row): row is PreviewRow => row !== null),
+                })
+              }
+              className="absolute inset-0 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-800"
+            />
+            <ProductThumb size="sm" src={productId ? products[productId]?.image : undefined} alt={l.productName ?? "Product"} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-semibold text-neutral-900">{l.productName ?? "Item"}</p>
               <p className="mt-0.5 text-xs text-neutral-600">
-                {l.productId && l.productId !== l.productName && (
-                  <span className="mr-2 text-neutral-400">{l.productId}</span>
+                {productId && productId !== l.productName && (
+                  <span className="mr-2 text-neutral-400">{productId}</span>
                 )}
                 <span className="font-semibold text-neutral-800">Qty {l.quantity}</span>
                 {l.approvedQuantity != null &&
@@ -479,6 +506,18 @@ function ReturnCard({
           )}
         </div>
       )}
+
+      {preview && (
+        <ProductPreviewModal
+          productId={preview.productId}
+          productName={preview.productName}
+          lineTitle="In this return"
+          lineRows={preview.rows}
+          hideSeller
+          fullPageHref={preview.productId ? `/seller_7a3b9f2c/products/view/${encodeURIComponent(preview.productId)}` : undefined}
+          onClose={() => setPreview(null)}
+        />
+      )}
     </div>
   );
 }
@@ -493,16 +532,24 @@ export default function SellerReturnsPage() {
   // images and the current listed price come from the products.
   const { orders } = useSellerOrders();
   const orderItems = useMemo(() => {
-    const map: Record<number, { unitPrice?: number; isQuote: boolean }> = {};
+    const map: Record<number, { unitPrice?: number; isQuote: boolean; productId?: string }> = {};
     (orders ?? []).forEach((order) =>
       order.items.forEach((item) => {
-        if (item.orderItemId != null) map[item.orderItemId] = { unitPrice: item.unitPriceSnapshot, isQuote: order.quoteRequestId != null };
+        if (item.orderItemId != null) {
+          map[item.orderItemId] = {
+            unitPrice: item.unitPriceSnapshot,
+            isQuote: order.quoteRequestId != null,
+            productId: item.productId,
+          };
+        }
       })
     );
     return map;
   }, [orders]);
   const products = useProductSummaries(
-    (returns ?? []).flatMap((r) => r.lines.map((l) => l.productId).filter((id): id is string => !!id))
+    (returns ?? []).flatMap((r) =>
+      r.lines.map((l) => l.productId ?? orderItems[l.orderItemId]?.productId).filter((id): id is string => !!id)
+    )
   );
 
   // Every return is loaded once; the status tabs filter on screen so each tab can show its own count.

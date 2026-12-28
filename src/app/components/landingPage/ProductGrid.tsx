@@ -112,7 +112,7 @@ export default function ProductGrid() {
   }, [canLoadMore, loading, error, page, loadPage, products.length]);
 
   return (
-    <div className="py-6">
+    <div className="pb-6 pt-5">
       <div>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
           <div>

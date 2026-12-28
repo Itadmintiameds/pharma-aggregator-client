@@ -267,7 +267,7 @@ const NonConsumableView = ({
   deviceSubCategoryName,
   specificationUnitLabel,
   brochureUrl,
-  placeholderImage = "/assets/images/SellerMed.jpg",
+  placeholderImage = "/icons/Tumbnail.svg",
   additionalDiscounts = [],
   specialSchemes = [],
 }: NonConsumableViewProps) => {

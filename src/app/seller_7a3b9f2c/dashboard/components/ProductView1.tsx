@@ -421,7 +421,7 @@ const INITIAL_LOOKUPS: ResolvedLookups = {
    CONSTANTS
 ───────────────────────────────────────────────────────── */
 
-const PLACEHOLDER_IMAGE = "/assets/images/SellerMed.jpg";
+const PLACEHOLDER_IMAGE = "/icons/Tumbnail.svg"; // same default as the product list thumbnail
 
 const CATEGORY_EDIT_VIEW: Record<number, DashboardView> = {
   1: "editDrug" as DashboardView,
